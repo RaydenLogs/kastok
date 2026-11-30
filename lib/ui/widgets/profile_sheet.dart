@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../actions.dart';
-import '../app_state.dart';
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
+import '../../state/app_state.dart';
+import '../navigation/app_navigator.dart';
 import 'app_header.dart';
 import 'app_sheet.dart';
 import 'image_pick_box.dart';
 
-// Menu profil (dibuka dari foto profil)
+/// Bottom sheet menu profil pengguna.
 class ProfileSheet extends StatelessWidget {
   const ProfileSheet({super.key});
 
@@ -23,23 +23,24 @@ class ProfileSheet extends StatelessWidget {
       child: ListenableBuilder(
         listenable: AppState.instance,
         builder: (context, _) {
-          final p = AppState.instance.profile;
+          final profile = AppState.instance.profile;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(child: ProfileAvatar(radius: 40)),
+              const Center(child: ProfileAvatar(radius: 40)),
               const SizedBox(height: 12),
               Text(
-                p.name,
+                profile.name,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
+                  color: AppColors.textOn(context),
                 ),
               ),
               const SizedBox(height: 2),
               Text(
-                '${p.role} • ${p.shop}',
+                '${profile.role} • ${profile.shop}',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.mutedOn(context)),
               ),
@@ -56,7 +57,7 @@ class ProfileSheet extends StatelessWidget {
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
-                      p.address,
+                      profile.address,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,
@@ -67,7 +68,7 @@ class ProfileSheet extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              const Divider(color: AppColors.outline),
+              Divider(color: AppColors.outlineOn(context)),
               _MenuRow(
                 icon: Icons.edit_rounded,
                 label: 'Edit Profil',
@@ -152,7 +153,7 @@ class _MenuRow extends StatelessWidget {
   }
 }
 
-// Ubah nama, toko, alamat, dan foto profil
+/// Bottom sheet untuk mengubah nama kasir, nama toko, alamat, dan foto profil.
 class EditProfileSheet extends StatefulWidget {
   const EditProfileSheet({super.key});
 
@@ -161,33 +162,33 @@ class EditProfileSheet extends StatefulWidget {
 }
 
 class _EditProfileSheetState extends State<EditProfileSheet> {
-  final _key = GlobalKey<FormState>();
-  late final _p = AppState.instance.profile;
-  late final _name = TextEditingController(text: _p.name);
-  late final _shop = TextEditingController(text: _p.shop);
-  late final _address = TextEditingController(text: _p.address);
-  late String? _photo = _p.photoPath;
+  final _formKey = GlobalKey<FormState>();
+  late final _profile = AppState.instance.profile;
+  late final _nameCtrl = TextEditingController(text: _profile.name);
+  late final _shopCtrl = TextEditingController(text: _profile.shop);
+  late final _addressCtrl = TextEditingController(text: _profile.address);
+  late String? _photoPath = _profile.photoPath;
 
   @override
   void dispose() {
-    _name.dispose();
-    _shop.dispose();
-    _address.dispose();
+    _nameCtrl.dispose();
+    _shopCtrl.dispose();
+    _addressCtrl.dispose();
     super.dispose();
   }
 
-  String? _required(String? v, String label) =>
-      (v == null || v.trim().isEmpty) ? '$label wajib diisi' : null;
+  String? _required(String? value, String label) =>
+      (value == null || value.trim().isEmpty) ? '$label wajib diisi' : null;
 
   void _submit() {
-    if (!_key.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) return;
     AppState.instance.saveProfile(
-      _p.copyWith(
-        name: _name.text.trim(),
-        shop: _shop.text.trim(),
-        address: _address.text.trim(),
-        photoPath: _photo,
-        clearPhoto: _photo == null,
+      _profile.copyWith(
+        name: _nameCtrl.text.trim(),
+        shop: _shopCtrl.text.trim(),
+        address: _addressCtrl.text.trim(),
+        photoPath: _photoPath,
+        clearPhoto: _photoPath == null,
       ),
     );
     Navigator.pop(context);
@@ -199,33 +200,33 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     return AppSheet(
       title: 'Edit Profil',
       child: Form(
-        key: _key,
+        key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ImagePickBox(
               circle: true,
-              path: _photo,
+              path: _photoPath,
               label: 'Foto',
-              onChanged: (v) => setState(() => _photo = v),
+              onChanged: (value) => setState(() => _photoPath = value),
             ),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _name,
+              controller: _nameCtrl,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(labelText: 'Nama'),
               validator: (v) => _required(v, 'Nama'),
             ),
             const SizedBox(height: 12),
             TextFormField(
-              controller: _shop,
+              controller: _shopCtrl,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(labelText: 'Nama toko'),
               validator: (v) => _required(v, 'Nama toko'),
             ),
             const SizedBox(height: 12),
             TextFormField(
-              controller: _address,
+              controller: _addressCtrl,
               maxLines: 2,
               decoration: const InputDecoration(labelText: 'Alamat toko'),
               validator: (v) => _required(v, 'Alamat'),

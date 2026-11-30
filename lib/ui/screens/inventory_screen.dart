@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 
-import '../actions.dart';
-import '../app_state.dart';
-import '../dummy_data.dart';
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../models/product.dart';
+import '../../state/app_state.dart';
+import '../navigation/app_navigator.dart';
 import '../widgets/app_header.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/filter_sheet.dart';
+import '../widgets/search_bar_row.dart';
 import '../widgets/stock_tile.dart';
-import '../widgets/stock_adjust_sheet.dart';
-import 'cashier_screen.dart' show FilterButton;
 
+/// Halaman pengelolaan stok barang, filter stok menipis/habis, dan restock cepat.
 class InventoryScreen extends StatefulWidget {
   const InventoryScreen({super.key});
 
@@ -27,25 +28,47 @@ class _InventoryScreenState extends State<InventoryScreen> {
     ProductSort.priceDesc,
   ];
 
-  // Bawaan: stok tersedikit paling atas
+  final _searchController = TextEditingController();
   ProductFilter _filter = const ProductFilter(sort: ProductSort.stockAsc);
   String _query = '';
 
+  AppState get _state => AppState.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _state.addListener(_onAppStateChanged);
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_onAppStateChanged);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onAppStateChanged() {
+    if (!mounted) return;
+    if (_filter.category != 'Semua' &&
+        !_state.categories.contains(_filter.category)) {
+      setState(() => _filter = _filter.copyWith(category: 'Semua'));
+    }
+  }
+
   Future<void> _openFilter() async {
-    final r = await showAppSheet<ProductFilter>(
+    final selected = await showAppSheet<ProductFilter>(
       context,
       (_) => FilterSheet(initial: _filter, sortOptions: _sortOptions),
     );
-    if (r != null) setState(() => _filter = r);
+    if (selected != null) setState(() => _filter = selected);
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: AppState.instance,
+      listenable: _state,
       builder: (context, _) {
-        final s = AppState.instance;
-        final items = _filter.apply(s.products, query: _query);
+        final items = _filter.apply(_state.products, query: _query);
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -83,56 +106,22 @@ class _InventoryScreenState extends State<InventoryScreen> {
               SliverToBoxAdapter(
                 child: AppHeader(
                   title: 'Stok Barang',
-                  subtitle: '${s.products.length} produk terdaftar',
-                  // Ringkasan total produk per kategori (paling atas)
+                  subtitle: '${_state.products.length} produk terdaftar',
                   child: _CategorySummary(
-                    products: s.products,
-                    categories: s.categories,
+                    products: _state.products,
+                    categories: _state.categories,
                   ),
                 ),
               ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          onChanged: (v) => setState(() => _query = v),
-                          decoration: InputDecoration(
-                            hintText: 'Cari produk',
-                            hintStyle: TextStyle(
-                              color: AppColors.mutedOn(context),
-                            ),
-                            fillColor: AppColors.fieldOn(context),
-                            prefixIcon: Icon(
-                              Icons.search_rounded,
-                              color: AppColors.mutedOn(context),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 14,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: const BorderSide(
-                                color: AppColors.outline,
-                              ),
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: const BorderSide(
-                                color: AppColors.outline,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      FilterButton(
-                        active: _filter.isCustom,
-                        onTap: _openFilter,
-                      ),
-                    ],
+                  child: SearchBarRow(
+                    controller: _searchController,
+                    outlined: true,
+                    filterActive: _filter.isCustom,
+                    onChanged: (value) => setState(() => _query = value),
+                    onFilter: _openFilter,
                   ),
                 ),
               ),
@@ -162,17 +151,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 )
               else
                 SliverPadding(
-                  // Ruang bawah untuk dua FAB
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 170),
                   sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate((context, i) {
-                      final p = items[i];
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final product = items[index];
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: StockTile(
-                          product: p,
-                          onRestock: () => s.adjustStock(p.id, 10),
-                          onTap: () => openProductForm(product: p),
+                          product: product,
+                          onRestock: () => _state.adjustStock(product.id, 10),
+                          onTap: () => openProductForm(product: product),
                         ),
                       );
                     }, childCount: items.length),
@@ -186,17 +174,20 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 }
 
-// Total produk + jumlah per kategori
+/// Kartu ringkasan total produk, status menipis/habis, dan distribusi per kategori.
 class _CategorySummary extends StatelessWidget {
-  const _CategorySummary({required this.products, required this.categories});
+  const _CategorySummary({
+    required this.products,
+    required this.categories,
+  });
 
   final List<Product> products;
   final List<String> categories;
 
   @override
   Widget build(BuildContext context) {
-    final low = products.where((p) => p.isLow && !p.isOut).length;
-    final out = products.where((p) => p.isOut).length;
+    final lowCount = products.where((p) => p.isLow && !p.isOut).length;
+    final outCount = products.where((p) => p.isOut).length;
 
     return Container(
       width: double.infinity,
@@ -240,7 +231,7 @@ class _CategorySummary extends StatelessWidget {
                   ],
                 ),
               ),
-              if (low + out > 0)
+              if (lowCount + outCount > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -260,7 +251,7 @@ class _CategorySummary extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '$low menipis • $out habis',
+                        '$lowCount menipis • $outCount habis',
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -272,22 +263,25 @@ class _CategorySummary extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              for (var i = 0; i < categories.length; i++) ...[
-                if (i > 0) const SizedBox(width: 10),
-                Expanded(
-                  child: _CategoryTile(
-                    category: categories[i],
-                    count: products
-                        .where((p) => p.category == categories[i])
-                        .length,
-                  ),
-                ),
-              ],
-            ],
-          ),
+          if (categories.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < categories.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    _CategoryTile(
+                      category: categories[i],
+                      count: products
+                          .where((p) => p.category == categories[i])
+                          .length,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -303,7 +297,8 @@ class _CategoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      width: 96,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       decoration: BoxDecoration(
         color: AppColors.yolkSoft,
         borderRadius: BorderRadius.circular(20),
@@ -322,6 +317,9 @@ class _CategoryTile extends StatelessWidget {
           ),
           Text(
             category,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
           ),
         ],

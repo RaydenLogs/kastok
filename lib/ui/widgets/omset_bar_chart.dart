@@ -2,31 +2,44 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../format.dart';
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
 
-// Diagram batang omset; batang tertinggi diberi warna kuning-oranye + nilai
+/// Diagram batang omset; batang dengan nilai tertinggi disorot dengan warna gradien + angka.
 class OmsetBarChart extends StatelessWidget {
-  const OmsetBarChart({super.key, required this.labels, required this.values});
+  const OmsetBarChart({
+    super.key,
+    required this.labels,
+    required this.values,
+  });
 
   final List<String> labels;
   final List<int> values;
 
   @override
   Widget build(BuildContext context) {
-    final maxV = values.fold<int>(0, (a, b) => a > b ? a : b);
+    final count = math.min(labels.length, values.length);
+    if (count == 0) return const SizedBox(height: 176);
+
+    var maxValue = 0;
+    for (var i = 0; i < count; i++) {
+      if (values[i] > maxValue) maxValue = values[i];
+    }
+
     return SizedBox(
       height: 176,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          for (var i = 0; i < values.length; i++)
+          for (var i = 0; i < count; i++)
             Expanded(
               child: _Bar(
                 label: labels[i],
                 value: values[i],
-                fraction: maxV == 0 ? 0 : values[i] / maxV,
-                highlight: maxV > 0 && values[i] == maxV,
+                fraction: maxValue <= 0
+                    ? 0.0
+                    : math.max(0.0, values[i] / maxValue),
+                highlight: maxValue > 0 && values[i] == maxValue,
               ),
             ),
         ],
@@ -48,7 +61,7 @@ class _Bar extends StatelessWidget {
   final double fraction;
   final bool highlight;
 
-  static const _area = 120.0;
+  static const _maxBarHeight = 120.0;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +90,7 @@ class _Bar extends StatelessWidget {
         AnimatedContainer(
           duration: const Duration(milliseconds: 320),
           curve: Curves.easeOut,
-          height: math.max(4.0, _area * fraction),
+          height: math.max(4.0, _maxBarHeight * fraction),
           margin: const EdgeInsets.symmetric(horizontal: 3),
           decoration: BoxDecoration(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),

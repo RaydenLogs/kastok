@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
+import 'safe_file_image.dart';
 
-// Input gambar (kamera / galeri). Butuh paket image_picker.
+/// Kotak pemilih gambar dari kamera atau galeri.
 class ImagePickBox extends StatelessWidget {
   const ImagePickBox({
     super.key,
@@ -21,6 +20,7 @@ class ImagePickBox extends StatelessWidget {
   final String label;
 
   Future<void> _pick(BuildContext context) async {
+    final hasImage = path != null && path!.trim().isNotEmpty;
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: AppColors.surfaceOn(context),
@@ -48,7 +48,7 @@ class ImagePickBox extends StatelessWidget {
               title: const Text('Galeri'),
               onTap: () => Navigator.pop(ctx, ImageSource.gallery),
             ),
-            if (path != null)
+            if (hasImage)
               ListTile(
                 leading: const Icon(
                   Icons.delete_outline_rounded,
@@ -66,49 +66,38 @@ class ImagePickBox extends StatelessWidget {
       ),
     );
     if (source == null) return;
+
     try {
-      final x = await ImagePicker().pickImage(
+      final picked = await ImagePicker().pickImage(
         source: source,
         maxWidth: 1024,
         imageQuality: 85,
       );
       if (!context.mounted) return;
-      if (x != null) onChanged(x.path);
+      if (picked != null) onChanged(picked.path);
     } catch (_) {
-      // izin ditolak / dibatalkan
+      // Izin ditolak atau pemilih dibatalkan oleh pengguna.
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final has = path != null;
-    final content = has
-        ? Image.file(
-            File(path!),
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => Icon(
-              Icons.broken_image_rounded,
-              color: AppColors.mutedOn(context),
-            ),
-          )
-        : Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.add_photo_alternate_rounded,
-                size: 34,
-                color: AppColors.orange,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: AppColors.mutedOn(context),
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          );
+    final hasImage = path != null && path!.trim().isNotEmpty;
+    final placeholder = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(
+          Icons.add_photo_alternate_rounded,
+          size: 34,
+          color: AppColors.orange,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          label,
+          style: TextStyle(color: AppColors.mutedOn(context), fontSize: 13),
+        ),
+      ],
+    );
 
     final box = Container(
       width: circle ? 104 : double.infinity,
@@ -117,11 +106,21 @@ class ImagePickBox extends StatelessWidget {
         color: AppColors.fieldOn(context),
         shape: circle ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: circle ? null : BorderRadius.circular(22),
-        border: Border.all(color: AppColors.outline, width: 1.5),
+        border: Border.all(color: AppColors.outlineOn(context), width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
-      child: content,
+      child: hasImage
+          ? SizedBox.expand(
+              child: SafeFileImage(
+                path: path,
+                fallback: Icon(
+                  Icons.broken_image_rounded,
+                  color: AppColors.mutedOn(context),
+                ),
+              ),
+            )
+          : placeholder,
     );
 
     return Center(
@@ -131,7 +130,7 @@ class ImagePickBox extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             circle ? box : SizedBox(width: double.infinity, child: box),
-            if (has)
+            if (hasImage)
               Positioned(
                 right: circle ? 0 : 10,
                 bottom: circle ? 0 : 10,

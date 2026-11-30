@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 
-import '../actions.dart';
-import '../app_state.dart';
-import '../dummy_data.dart';
-import '../format.dart';
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../models/expense.dart';
+import '../../models/product.dart';
+import '../../models/transaction.dart';
+import '../../state/app_state.dart';
+import '../navigation/app_navigator.dart';
 import '../widgets/app_header.dart';
-import '../widgets/expense_sheet.dart';
 import '../widgets/omset_bar_chart.dart';
 import '../widgets/pill_chip.dart';
 
+/// Halaman Laporan: grafik omset, produk terlaris, stok menipis, pengeluaran, dan riwayat transaksi.
 class ReportScreen extends StatefulWidget {
   const ReportScreen({super.key});
 
@@ -19,26 +21,45 @@ class ReportScreen extends StatefulWidget {
 
 class _ReportScreenState extends State<ReportScreen> {
   OmsetRange _range = OmsetRange.day;
-  String _category = 'Semua'; // filter untuk Item Terlaris & Stok Menipis
+  String _category = 'Semua';
+
+  AppState get _state => AppState.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _state.addListener(_onAppStateChanged);
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_onAppStateChanged);
+    super.dispose();
+  }
+
+  void _onAppStateChanged() {
+    if (!mounted) return;
+    if (_category != 'Semua' && !_state.categories.contains(_category)) {
+      setState(() => _category = 'Semua');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: AppState.instance,
+      listenable: _state,
       builder: (context, _) {
-        final s = AppState.instance;
-        final series = s.omsetSeries(_range);
-        final best = s.bestSellers(category: _category).take(5).toList();
-        final low =
-            s.products
-                .where(
-                  (p) =>
-                      p.isLow &&
-                      (_category == 'Semua' || p.category == _category),
-                )
-                .toList()
-              ..sort((a, b) => a.stock.compareTo(b.stock));
-        final expenses = s.expenses.take(4).toList();
+        final series = _state.omsetSeries(_range);
+        final bestSellers = _state.bestSellers(category: _category).take(5).toList();
+        final lowStock = _state.products
+            .where(
+              (p) =>
+                  p.isLow && (_category == 'Semua' || p.category == _category),
+            )
+            .toList()
+          ..sort((a, b) => a.stock.compareTo(b.stock));
+        final recentExpenses = _state.expenses.take(4).toList();
+        final recentTransactions = _state.transactions.take(5).toList();
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -53,7 +74,7 @@ class _ReportScreenState extends State<ReportScreen> {
                     Expanded(
                       child: _GlassStat(
                         icon: Icons.shopping_bag_outlined,
-                        value: '${s.todayItems}',
+                        value: '${_state.todayItems}',
                         label: 'Item terjual',
                       ),
                     ),
@@ -61,7 +82,7 @@ class _ReportScreenState extends State<ReportScreen> {
                     Expanded(
                       child: _GlassStat(
                         icon: Icons.receipt_long_outlined,
-                        value: '${s.todayTrx.length}',
+                        value: '${_state.todayTrx.length}',
                         label: 'Transaksi',
                       ),
                     ),
@@ -79,20 +100,17 @@ class _ReportScreenState extends State<ReportScreen> {
                       onRange: (r) => setState(() => _range = r),
                     ),
                     const SizedBox(height: 22),
-                    const _Title('Filter Kategori'),
+                    const _SectionTitle('Filter Kategori'),
                     const SizedBox(height: 10),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          for (final c in [
-                            'Semua',
-                            ...AppState.instance.categories,
-                          ]) ...[
+                          for (final cat in ['Semua', ..._state.categories]) ...[
                             PillChip(
-                              label: c,
-                              selected: _category == c,
-                              onTap: () => setState(() => _category = c),
+                              label: cat,
+                              selected: _category == cat,
+                              onTap: () => setState(() => _category = cat),
                             ),
                             const SizedBox(width: 8),
                           ],
@@ -100,11 +118,11 @@ class _ReportScreenState extends State<ReportScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    const _Title('Item Terlaris'),
+                    const _SectionTitle('Item Terlaris'),
                     const SizedBox(height: 10),
-                    _BestSellerCard(items: best),
+                    _BestSellerCard(items: bestSellers),
                     const SizedBox(height: 22),
-                    _Title(
+                    _SectionTitle(
                       'Stok Menipis',
                       trailing: TextButton(
                         onPressed: () => tabIndex.value = 1,
@@ -112,9 +130,9 @@ class _ReportScreenState extends State<ReportScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    _LowStockCard(items: low),
+                    _LowStockCard(items: lowStock),
                     const SizedBox(height: 22),
-                    _Title(
+                    _SectionTitle(
                       'Catatan Pengeluaran',
                       trailing: TextButton.icon(
                         onPressed: openExpenseSheet,
@@ -124,17 +142,20 @@ class _ReportScreenState extends State<ReportScreen> {
                     ),
                     const SizedBox(height: 6),
                     _ExpenseCard(
-                      items: expenses,
-                      omset: s.todayOmset,
-                      total: s.todayExpense,
+                      items: recentExpenses,
+                      omset: _state.todayOmset,
+                      total: _state.todayExpense,
                     ),
                     const SizedBox(height: 22),
-                    const _Title('Riwayat Transaksi'),
+                    const _SectionTitle('Riwayat Transaksi'),
                     const SizedBox(height: 10),
-                    for (final t in s.transactions.take(5)) ...[
-                      _TrxTile(trx: t),
-                      const SizedBox(height: 12),
-                    ],
+                    if (recentTransactions.isEmpty)
+                      const _EmptyCard('Belum ada transaksi')
+                    else
+                      for (final trx in recentTransactions) ...[
+                        _TrxTile(trx: trx),
+                        const SizedBox(height: 12),
+                      ],
                   ],
                 ),
               ),
@@ -146,8 +167,8 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 }
 
-class _Title extends StatelessWidget {
-  const _Title(this.text, {this.trailing});
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {this.trailing});
 
   final String text;
   final Widget? trailing;
@@ -166,13 +187,13 @@ class _Title extends StatelessWidget {
             ),
           ),
         ),
-        ?trailing,
+        if (trailing != null) trailing!,
       ],
     );
   }
 }
 
-BoxDecoration _cardDeco(BuildContext context) => BoxDecoration(
+BoxDecoration _cardDecoration(BuildContext context) => BoxDecoration(
   color: AppColors.surfaceOn(context),
   borderRadius: BorderRadius.circular(26),
   boxShadow: const [
@@ -234,7 +255,6 @@ class _GlassStat extends StatelessWidget {
   }
 }
 
-// Total omset + filter rentang (1 jam - 1 tahun) + diagram batang
 class _OmsetCard extends StatelessWidget {
   const _OmsetCard({
     required this.series,
@@ -251,7 +271,7 @@ class _OmsetCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
-      decoration: _cardDeco(context),
+      decoration: _cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -325,15 +345,16 @@ class _BestSellerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) return const _Empty('Belum ada penjualan');
+    if (items.isEmpty) return const _EmptyCard('Belum ada penjualan');
+
     final maxQty = items.first.qty;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: _cardDeco(context),
+      decoration: _cardDecoration(context),
       child: Column(
         children: [
           for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: AppColors.outline),
+            if (i > 0) Divider(height: 1, color: AppColors.outlineOn(context)),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
@@ -363,16 +384,17 @@ class _BestSellerCard extends StatelessWidget {
                           items[i].product.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 15.5,
+                            color: AppColors.textOn(context),
                           ),
                         ),
                         const SizedBox(height: 6),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(6),
                           child: LinearProgressIndicator(
-                            value: items[i].qty / maxQty,
+                            value: maxQty <= 0 ? 0.0 : items[i].qty / maxQty,
                             minHeight: 6,
                             color: AppColors.orange,
                             backgroundColor: AppColors.orangeSoft,
@@ -387,9 +409,10 @@ class _BestSellerCard extends StatelessWidget {
                     children: [
                       Text(
                         '${items[i].qty} terjual',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 14,
+                          color: AppColors.textOn(context),
                         ),
                       ),
                       Text(
@@ -418,14 +441,14 @@ class _LowStockCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) return const _Empty('Semua stok aman');
+    if (items.isEmpty) return const _EmptyCard('Semua stok aman');
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: _cardDeco(context),
+      decoration: _cardDecoration(context),
       child: Column(
         children: [
           for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: AppColors.outline),
+            if (i > 0) Divider(height: 1, color: AppColors.outlineOn(context)),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
@@ -452,9 +475,10 @@ class _LowStockCard extends StatelessWidget {
                           items[i].name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 15.5,
+                            color: AppColors.textOn(context),
                           ),
                         ),
                         Text(
@@ -510,7 +534,7 @@ class _ExpenseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: _cardDeco(context),
+      decoration: _cardDecoration(context),
       child: Column(
         children: [
           Row(
@@ -540,8 +564,8 @@ class _ExpenseCard extends StatelessWidget {
                 style: TextStyle(color: AppColors.mutedOn(context)),
               ),
             ),
-          for (final e in items) ...[
-            const Divider(height: 1, color: AppColors.outline),
+          for (final expense in items) ...[
+            Divider(height: 1, color: AppColors.outlineOn(context)),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(
@@ -554,7 +578,7 @@ class _ExpenseCard extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      expenseIcon(e.category),
+                      expenseIcon(expense.category),
                       size: 20,
                       color: AppColors.orange,
                     ),
@@ -565,13 +589,17 @@ class _ExpenseCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          e.title,
+                          expense.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textOn(context),
+                          ),
                         ),
                         Text(
-                          '${e.category} • ${clock(e.time)}${e.note.isEmpty ? '' : ' • ${e.note}'}',
+                          '${expense.category} • ${shortDateTime(expense.time)}'
+                          '${expense.note.isEmpty ? '' : ' • ${expense.note}'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -582,8 +610,9 @@ class _ExpenseCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
-                    '-${rupiah(e.amount)}',
+                    '-${rupiah(expense.amount)}',
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
                       color: AppColors.danger,
@@ -636,8 +665,8 @@ class _Figure extends StatelessWidget {
   }
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty(this.text);
+class _EmptyCard extends StatelessWidget {
+  const _EmptyCard(this.text);
 
   final String text;
 
@@ -646,7 +675,7 @@ class _Empty extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
-      decoration: _cardDeco(context),
+      decoration: _cardDecoration(context),
       child: Text(
         text,
         textAlign: TextAlign.center,
@@ -665,7 +694,7 @@ class _TrxTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: _cardDeco(context),
+      decoration: _cardDecoration(context),
       child: Row(
         children: [
           Expanded(
@@ -674,9 +703,10 @@ class _TrxTile extends StatelessWidget {
               children: [
                 Text(
                   trx.code,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
+                    color: AppColors.textOn(context),
                   ),
                 ),
                 const SizedBox(height: 4),

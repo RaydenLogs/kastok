@@ -1,83 +1,91 @@
 import 'package:flutter/material.dart';
 
-import '../app_state.dart';
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
+import '../../state/app_state.dart';
 import 'app_sheet.dart';
 import 'image_pick_box.dart';
 
+/// Bottom sheet pengaturan tema, kategori produk, dan reset data.
 class SettingsSheet extends StatelessWidget {
   const SettingsSheet({super.key});
 
   Future<void> _addCategory(BuildContext context) async {
-    final controller = TextEditingController();
-    String? photo;
-
-    final name = await showDialog<String>(
+    final result = await showDialog<_NewCategoryInput>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Kategori baru'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Nama kategori'),
-                ),
-                const SizedBox(height: 12),
-                ImagePickBox(
-                  path: photo,
-                  circle: true,
-                  label: 'Tambah foto kategori',
-                  onChanged: (value) => setDialogState(() => photo = value),
-                ),
-              ],
+      builder: (_) => const _AddCategoryDialog(),
+    );
+    if (result != null && result.name.isNotEmpty) {
+      await AppState.instance.addCategory(
+        result.name,
+        imagePath: result.imagePath,
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteCategory(
+    BuildContext context,
+    String category,
+  ) async {
+    final usedCount = AppState.instance.products
+        .where((p) => p.category == category)
+        .length;
+
+    if (usedCount == 0) {
+      await AppState.instance.deleteCategory(category);
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text('Hapus kategori "$category"?'),
+        content: Text(
+          'Kategori ini masih dipakai oleh $usedCount produk. '
+          'Produk tersebut tetap tersimpan, namun tidak muncul di filter kategori ini.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text(
+              'Hapus',
+              style: TextStyle(color: AppColors.danger),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              child: const Text('Tambah'),
-            ),
-          ],
-        ),
+        ],
       ),
     );
-    if (name != null && name.isNotEmpty) {
-      await AppState.instance.addCategory(name, imagePath: photo);
+
+    if (confirmed == true) {
+      await AppState.instance.deleteCategory(category);
     }
-    controller.dispose();
   }
 
   Future<void> _confirmReset(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         title: const Text('Hapus semua data?'),
         content: const Text(
           'Produk, kategori, transaksi, pengeluaran, profil, dan pengaturan akan dikosongkan.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => Navigator.pop(dialogCtx, false),
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: ButtonStyle(
-              backgroundColor: const WidgetStatePropertyAll(AppColors.danger),
-              foregroundColor: const WidgetStatePropertyAll(Colors.white),
-              textStyle: const WidgetStatePropertyAll(
+            style: const ButtonStyle(
+              backgroundColor: WidgetStatePropertyAll(AppColors.danger),
+              foregroundColor: WidgetStatePropertyAll(Colors.white),
+              textStyle: WidgetStatePropertyAll(
                 TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () => Navigator.pop(dialogCtx, true),
             child: const Text('Hapus'),
           ),
         ],
@@ -87,9 +95,11 @@ class SettingsSheet extends StatelessWidget {
     if (confirmed == true) {
       await AppState.instance.resetAllData();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Semua data berhasil dihapus')),
-        );
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Semua data berhasil dihapus')),
+          );
       }
     }
   }
@@ -157,12 +167,13 @@ class SettingsSheet extends StatelessWidget {
                       InputChip(
                         label: Text(category),
                         deleteIcon: const Icon(Icons.close_rounded, size: 18),
-                        onDeleted: () => state.deleteCategory(category),
+                        onDeleted: () =>
+                            _confirmDeleteCategory(context, category),
                       ),
                   ],
                 ),
               const SizedBox(height: 24),
-              const Divider(),
+              Divider(color: AppColors.outlineOn(context)),
               const SizedBox(height: 12),
               FilledButton.icon(
                 style: const ButtonStyle(
@@ -182,6 +193,71 @@ class SettingsSheet extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _NewCategoryInput {
+  const _NewCategoryInput(this.name, this.imagePath);
+  final String name;
+  final String? imagePath;
+}
+
+/// Dialog terpisah agar TextEditingController didispose aman setelah animasi dialog selesai.
+class _AddCategoryDialog extends StatefulWidget {
+  const _AddCategoryDialog();
+
+  @override
+  State<_AddCategoryDialog> createState() => _AddCategoryDialogState();
+}
+
+class _AddCategoryDialogState extends State<_AddCategoryDialog> {
+  final _controller = TextEditingController();
+  String? _photoPath;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Kategori baru'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Nama kategori'),
+            ),
+            const SizedBox(height: 12),
+            ImagePickBox(
+              path: _photoPath,
+              circle: true,
+              label: 'Tambah foto kategori',
+              onChanged: (value) => setState(() => _photoPath = value),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(
+            context,
+            _NewCategoryInput(_controller.text.trim(), _photoPath),
+          ),
+          child: const Text('Tambah'),
+        ),
+      ],
     );
   }
 }

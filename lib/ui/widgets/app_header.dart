@@ -1,11 +1,13 @@
-import 'dart:io';
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
-import '../actions.dart';
-import '../app_state.dart';
-import '../theme/app_theme.dart';
 
-// Header gradien kuning-oranye bergelombang (gaya referensi)
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../state/app_state.dart';
+import '../navigation/app_navigator.dart';
+import 'safe_file_image.dart';
+
+/// Header gradien kuning-oranye dengan motif gelombang halus.
 class AppHeader extends StatelessWidget {
   const AppHeader({
     super.key,
@@ -28,13 +30,17 @@ class AppHeader extends StatelessWidget {
         gradient: AppColors.headerGradient,
         borderRadius: radius,
         boxShadow: [
-          BoxShadow(color: AppColors.shadow, blurRadius: 18, offset: Offset(0, 8)),
+          BoxShadow(
+            color: AppColors.shadow,
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
         ],
       ),
       child: ClipRRect(
         borderRadius: radius,
         child: CustomPaint(
-          painter: _WavePainter(),
+          painter: const _WavePainter(),
           child: SafeArea(
             bottom: false,
             child: Padding(
@@ -85,7 +91,7 @@ class AppHeader extends StatelessWidget {
                         ),
                       ),
                       if (showAvatar)
-                        ProfileAvatar(radius: 22, onTap: openProfileSheet),
+                        const ProfileAvatar(radius: 22, onTap: openProfileSheet),
                     ],
                   ),
                   if (child != null) ...[
@@ -103,6 +109,8 @@ class AppHeader extends StatelessWidget {
 }
 
 class _WavePainter extends CustomPainter {
+  const _WavePainter();
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
@@ -123,7 +131,7 @@ class _WavePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-// Foto profil (ikon bila belum ada foto)
+/// Avatar foto profil bulat yang otomatis jatuh ke ikon bila foto belum ada/hilang.
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({super.key, this.radius = 22, this.onTap});
 
@@ -135,7 +143,14 @@ class ProfileAvatar extends StatelessWidget {
     return ListenableBuilder(
       listenable: AppState.instance,
       builder: (context, _) {
-        final path = AppState.instance.profile.photoPath;
+        final photoPath = AppState.instance.profile.photoPath;
+        final diameter = radius * 2;
+        final fallback = Icon(
+          Icons.person_rounded,
+          color: AppColors.orange,
+          size: radius * 1.1,
+        );
+
         return GestureDetector(
           onTap: onTap,
           child: Container(
@@ -144,13 +159,16 @@ class ProfileAvatar extends StatelessWidget {
               color: Colors.white,
               shape: BoxShape.circle,
             ),
-            child: CircleAvatar(
-              radius: radius,
-              backgroundColor: AppColors.yolkSoft,
-              backgroundImage: path == null ? null : FileImage(File(path)),
-              child: path == null
-                  ? Icon(Icons.person_rounded, color: AppColors.orange, size: radius * 1.1)
-                  : null,
+            child: ClipOval(
+              child: Container(
+                width: diameter,
+                height: diameter,
+                color: AppColors.yolkSoft,
+                child: SafeFileImage(
+                  path: photoPath,
+                  fallback: Center(child: fallback),
+                ),
+              ),
             ),
           ),
         );

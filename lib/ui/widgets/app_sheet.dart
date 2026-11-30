@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
 
 Future<T?> showAppSheet<T>(BuildContext context, WidgetBuilder builder) {
   return showModalBottomSheet<T>(
@@ -12,7 +12,7 @@ Future<T?> showAppSheet<T>(BuildContext context, WidgetBuilder builder) {
   );
 }
 
-// Kerangka bottom sheet: handle, judul, isi (aman dari keyboard)
+/// Kerangka dasar bottom sheet dengan handle, judul, dan padding aman dari keyboard.
 class AppSheet extends StatelessWidget {
   const AppSheet({
     super.key,
@@ -27,13 +27,13 @@ class AppSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keyboard = MediaQuery.of(context).viewInsets.bottom;
+    final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceOn(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
       ),
-      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + keyboard),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + keyboardInset),
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -46,7 +46,7 @@ class AppSheet extends StatelessWidget {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.outline,
+                    color: AppColors.outlineOn(context),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),

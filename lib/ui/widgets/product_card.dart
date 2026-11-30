@@ -1,13 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
-import '../dummy_data.dart';
-import '../format.dart';
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../models/product.dart';
 import 'round_button.dart';
+import 'safe_file_image.dart';
 
-// Kartu produk di Kasir: tap = tambah, stepper kurangi/tambah, tap angka = isi jumlah
+/// Kartu produk di halaman Kasir: ketuk kartu untuk tambah, atau gunakan stepper +/-.
 class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
@@ -26,7 +25,7 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final out = product.isOut;
+    final isOut = product.isOut;
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceOn(context),
@@ -50,7 +49,7 @@ class ProductCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: _Thumb(product: product)),
+                Expanded(child: _ProductThumb(product: product)),
                 const SizedBox(height: 10),
                 _StockLabel(product: product),
                 const SizedBox(height: 2),
@@ -61,7 +60,7 @@ class ProductCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: out
+                    color: isOut
                         ? AppColors.mutedOn(context)
                         : AppColors.textOn(context),
                   ),
@@ -78,20 +77,23 @@ class ProductCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            color: out
+                            color: isOut
                                 ? AppColors.mutedOn(context)
                                 : AppColors.orangeDeep,
                           ),
                         ),
                       ),
                     ),
-                    if (!out)
+                    if (!isOut) ...[
+                      const SizedBox(width: 4),
                       _Stepper(
                         qty: qty,
+                        canAddMore: qty < product.stock,
                         onAdd: onAdd,
                         onRemove: onRemove,
                         onEditQty: onEditQty,
                       ),
+                    ],
                   ],
                 ),
               ],
@@ -106,12 +108,14 @@ class ProductCard extends StatelessWidget {
 class _Stepper extends StatelessWidget {
   const _Stepper({
     required this.qty,
+    required this.canAddMore,
     required this.onAdd,
     required this.onRemove,
     required this.onEditQty,
   });
 
   final int qty;
+  final bool canAddMore;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
   final VoidCallback onEditQty;
@@ -126,6 +130,7 @@ class _Stepper extends StatelessWidget {
         filled: true,
       );
     }
+
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -153,7 +158,7 @@ class _Stepper extends StatelessWidget {
           ),
           RoundButton(
             icon: Icons.add_rounded,
-            onTap: onAdd,
+            onTap: canAddMore ? onAdd : null,
             size: 28,
             filled: true,
           ),
@@ -163,14 +168,14 @@ class _Stepper extends StatelessWidget {
   }
 }
 
-class _Thumb extends StatelessWidget {
-  const _Thumb({required this.product});
+class _ProductThumb extends StatelessWidget {
+  const _ProductThumb({required this.product});
 
   final Product product;
 
   @override
   Widget build(BuildContext context) {
-    final icon = Center(
+    final fallbackIcon = Center(
       child: Icon(product.icon, size: 46, color: AppColors.orange),
     );
     return ClipRRect(
@@ -187,14 +192,7 @@ class _Thumb extends StatelessWidget {
               ),
             ),
           ),
-          if (product.imagePath != null)
-            Image.file(
-              File(product.imagePath!),
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => icon,
-            )
-          else
-            icon,
+          SafeFileImage(path: product.imagePath, fallback: fallbackIcon),
           if (product.isOut)
             Container(
               color: Colors.white.withValues(alpha: 0.7),
@@ -231,12 +229,12 @@ class _StockLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final low = product.isLow;
     final color = product.isOut
         ? AppColors.mutedOn(context)
-        : low
+        : product.isLow
         ? AppColors.danger
         : AppColors.orange;
+
     return Row(
       children: [
         Container(
@@ -245,12 +243,16 @@ class _StockLabel extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 5),
-        Text(
-          product.isOut ? 'Stok habis' : '${product.stock} tersisa',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: color,
+        Expanded(
+          child: Text(
+            product.isOut ? 'Stok habis' : '${product.stock} tersisa',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
           ),
         ),
       ],

@@ -1,20 +1,23 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../actions.dart';
-import '../app_state.dart';
-import '../dummy_data.dart';
-import '../format.dart';
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../models/product.dart';
+import '../../models/shop_profile.dart';
+import '../../state/app_state.dart';
+import '../navigation/app_navigator.dart';
 import '../widgets/app_header.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/checkout_sheet.dart';
 import '../widgets/filter_sheet.dart';
 import '../widgets/product_card.dart';
+import '../widgets/safe_file_image.dart';
+import '../widgets/search_bar_row.dart';
 
+/// Halaman utama Kasir: katalog produk, keranjang belanja, dan pembayaran.
 class CashierScreen extends StatefulWidget {
   const CashierScreen({super.key});
 
@@ -30,92 +33,118 @@ class _CashierScreenState extends State<CashierScreen> {
     ProductSort.priceDesc,
   ];
 
-  final Map<int, int> _cart = {}; // productId -> qty (state sementara UI)
+  final Map<int, int> _cart = {}; // productId -> qty
+  final _searchController = TextEditingController();
   ProductFilter _filter = const ProductFilter();
   String _query = '';
 
-  AppState get _s => AppState.instance;
+  AppState get _state => AppState.instance;
 
-  int get _count => _cart.values.fold(0, (a, b) => a + b);
-  int get _total => _cart.entries.fold(0, (sum, e) {
-    final p = _s.findProduct(e.key);
-    return p == null ? sum : sum + p.price * e.value;
+  @override
+  void initState() {
+    super.initState();
+    _state.addListener(_onAppStateChanged);
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_onAppStateChanged);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Menyelaraskan keranjang dan filter kategori setiap kali data produk/kategori berubah.
+  void _onAppStateChanged() {
+    if (!mounted) return;
+    var changed = false;
+
+    final invalidIds = <int>[];
+    for (final entry in _cart.entries.toList()) {
+      final product = _state.findProduct(entry.key);
+      if (product == null || product.stock <= 0) {
+        invalidIds.add(entry.key);
+      } else if (entry.value > product.stock) {
+        _cart[entry.key] = product.stock;
+        changed = true;
+      }
+    }
+    if (invalidIds.isNotEmpty) {
+      for (final id in invalidIds) {
+        _cart.remove(id);
+      }
+      changed = true;
+    }
+
+    if (_filter.category != 'Semua' &&
+        !_state.categories.contains(_filter.category)) {
+      _filter = _filter.copyWith(category: 'Semua');
+      changed = true;
+    }
+
+    if (changed) setState(() {});
+  }
+
+  int get _cartCount => _cart.values.fold(0, (sum, qty) => sum + qty);
+
+  int get _cartTotal => _cart.entries.fold(0, (sum, entry) {
+    final product = _state.findProduct(entry.key);
+    return product == null ? sum : sum + product.price * entry.value;
   });
 
-  void _add(Product p) {
-    if (p.isOut) {
+  void _add(Product product) {
+    if (product.isOut) {
       showSnack('Stok Habis', error: true);
       return;
     }
-    final qty = _cart[p.id] ?? 0;
-    if (qty >= p.stock) {
-      showSnack('Jumlah melebihi stok ${p.name}', error: true);
+    final currentQty = _cart[product.id] ?? 0;
+    if (currentQty >= product.stock) {
+      showSnack('Jumlah melebihi stok ${product.name}', error: true);
       return;
     }
-    setState(() => _cart[p.id] = qty + 1);
+    setState(() => _cart[product.id] = currentQty + 1);
   }
 
-  void _remove(Product p) {
-    final qty = _cart[p.id] ?? 0;
+  void _remove(Product product) {
+    final currentQty = _cart[product.id] ?? 0;
     setState(() {
-      if (qty <= 1) {
-        _cart.remove(p.id);
+      if (currentQty <= 1) {
+        _cart.remove(product.id);
       } else {
-        _cart[p.id] = qty - 1;
+        _cart[product.id] = currentQty - 1;
       }
     });
   }
 
-  // Isi jumlah manual dengan mengetuk angka di stepper
-  Future<void> _editQty(Product p) async {
-    final ctrl = TextEditingController(text: '${_cart[p.id] ?? 0}');
-    final v = await showDialog<int>(
+  Future<void> _editQty(Product product) async {
+    final result = await showDialog<int>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(p.name),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(labelText: 'Jumlah (maks ${p.stock})'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text) ?? 0),
-            child: const Text('Atur'),
-          ),
-        ],
+      builder: (_) => _EditQtyDialog(
+        productName: product.name,
+        maxStock: product.stock,
+        initialQty: _cart[product.id] ?? 0,
       ),
     );
-    if (v == null || !mounted) {
-      ctrl.dispose();
-      return;
+    if (result == null || !mounted) return;
+
+    if (result > product.stock) {
+      showSnack('Maksimal ${product.stock} untuk ${product.name}', error: true);
     }
-    ctrl.dispose();
-    if (v > p.stock) {
-      showSnack('Maksimal ${p.stock} untuk ${p.name}', error: true);
-    }
-    final next = math.min(v, p.stock);
+    final clamped = math.min(result, product.stock);
     setState(() {
-      if (next <= 0) {
-        _cart.remove(p.id);
+      if (clamped <= 0) {
+        _cart.remove(product.id);
       } else {
-        _cart[p.id] = next;
+        _cart[product.id] = clamped;
       }
     });
   }
 
   Future<void> _openFilter() async {
-    final r = await showAppSheet<ProductFilter>(
+    final selected = await showAppSheet<ProductFilter>(
       context,
       (_) => FilterSheet(initial: _filter, sortOptions: _sortOptions),
     );
-    if (r != null) setState(() => _filter = r);
+    if (selected != null) setState(() => _filter = selected);
   }
 
   void _openCheckout() {
@@ -123,16 +152,19 @@ class _CashierScreenState extends State<CashierScreen> {
       context,
       (_) => CheckoutSheet(
         cart: _cart,
-        onChanged: () => setState(() {}),
+        onChanged: () {
+          if (mounted) setState(() {});
+        },
         onPaid: (paid) {
-          final id = _s.checkout(_cart, paid);
-          if (id < 0) {
+          final trxId = _state.checkout(_cart, paid);
+          if (trxId < 0) {
             showSnack('Produk di keranjang sudah tidak tersedia', error: true);
             return;
           }
           setState(_cart.clear);
-          final trx = _s.transactions.firstWhere((item) => item.id == id);
-          showSnack('${trx.code} berhasil');
+          final matches = _state.transactions.where((item) => item.id == trxId);
+          final trx = matches.isEmpty ? null : matches.first;
+          showSnack(trx != null ? '${trx.code} berhasil' : 'Transaksi berhasil');
         },
       ),
     );
@@ -141,12 +173,13 @@ class _CashierScreenState extends State<CashierScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _s,
+      listenable: _state,
       builder: (context, _) {
-        // Buang produk yang sudah dihapus dari tab lain agar keranjang tidak
-        // menunjuk id yang tidak ada lagi.
-        _cart.removeWhere((id, _) => _s.findProduct(id) == null);
-        final list = _filter.apply(_s.products, query: _query);
+        final products = _filter.apply(_state.products, query: _query);
+        final cartNames = _cart.keys
+            .map((id) => _state.findProduct(id)?.name)
+            .whereType<String>()
+            .join(', ');
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -161,11 +194,17 @@ class _CashierScreenState extends State<CashierScreen> {
                       showAvatar: false,
                       child: Column(
                         children: [
-                          _WelcomeCard(),
+                          _WelcomeCard(
+                            profile: _state.profile,
+                            todayOmset: _state.todayOmset,
+                            todayTrxCount: _state.todayTrx.length,
+                          ),
                           const SizedBox(height: 14),
-                          _SearchRow(
+                          SearchBarRow(
+                            controller: _searchController,
                             filterActive: _filter.isCustom,
-                            onChanged: (v) => setState(() => _query = v),
+                            onChanged: (value) =>
+                                setState(() => _query = value),
                             onFilter: _openFilter,
                           ),
                         ],
@@ -174,9 +213,11 @@ class _CashierScreenState extends State<CashierScreen> {
                   ),
                   SliverToBoxAdapter(
                     child: _CategoryRow(
+                      categories: _state.categories,
+                      categoryImages: _state.categoryImages,
                       selected: _filter.category,
-                      onSelected: (c) => setState(
-                        () => _filter = _filter.copyWith(category: c),
+                      onSelected: (category) => setState(
+                        () => _filter = _filter.copyWith(category: category),
                       ),
                     ),
                   ),
@@ -196,14 +237,14 @@ class _CashierScreenState extends State<CashierScreen> {
                             ),
                           ),
                           Text(
-                            '${list.length} produk',
+                            '${products.length} produk',
                             style: TextStyle(color: AppColors.mutedOn(context)),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  if (list.isEmpty)
+                  if (products.isEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.all(40),
@@ -217,7 +258,6 @@ class _CashierScreenState extends State<CashierScreen> {
                     )
                   else
                     SliverPadding(
-                      // Ruang bawah agar tidak tertutup bar checkout
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
                       sliver: SliverGrid(
                         gridDelegate:
@@ -227,16 +267,16 @@ class _CashierScreenState extends State<CashierScreen> {
                               crossAxisSpacing: 14,
                               childAspectRatio: 0.74,
                             ),
-                        delegate: SliverChildBuilderDelegate((context, i) {
-                          final p = list[i];
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final product = products[index];
                           return ProductCard(
-                            product: p,
-                            qty: _cart[p.id] ?? 0,
-                            onAdd: () => _add(p),
-                            onRemove: () => _remove(p),
-                            onEditQty: () => _editQty(p),
+                            product: product,
+                            qty: _cart[product.id] ?? 0,
+                            onAdd: () => _add(product),
+                            onRemove: () => _remove(product),
+                            onEditQty: () => _editQty(product),
                           );
-                        }, childCount: list.length),
+                        }, childCount: products.length),
                       ),
                     ),
                 ],
@@ -247,12 +287,9 @@ class _CashierScreenState extends State<CashierScreen> {
                   right: 20,
                   bottom: 16,
                   child: _CheckoutBar(
-                    count: _count,
-                    names: _cart.keys
-                        .map((id) => _s.findProduct(id)?.name)
-                        .whereType<String>()
-                        .join(', '),
-                    total: _total,
+                    count: _cartCount,
+                    names: cartNames,
+                    total: _cartTotal,
                     onTap: _openCheckout,
                   ),
                 ),
@@ -264,272 +301,238 @@ class _CashierScreenState extends State<CashierScreen> {
   }
 }
 
-String _greeting() {
-  final h = DateTime.now().hour;
-  if (h < 11) return 'Selamat pagi,';
-  if (h < 15) return 'Selamat siang,';
-  if (h < 18) return 'Selamat sore,';
-  return 'Selamat malam,';
+class _EditQtyDialog extends StatefulWidget {
+  const _EditQtyDialog({
+    required this.productName,
+    required this.maxStock,
+    required this.initialQty,
+  });
+
+  final String productName;
+  final int maxStock;
+  final int initialQty;
+
+  @override
+  State<_EditQtyDialog> createState() => _EditQtyDialogState();
 }
 
-// Kartu welcome: foto profil, omset hari ini, alamat toko
-class _WelcomeCard extends StatelessWidget {
-  const _WelcomeCard();
+class _EditQtyDialogState extends State<_EditQtyDialog> {
+  late final _controller = TextEditingController(
+    text: '${widget.initialQty}',
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final s = AppState.instance;
-    return ListenableBuilder(
-      listenable: s,
-      builder: (context, _) {
-        final p = s.profile;
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceOn(context),
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x33B8480A),
-                blurRadius: 18,
-                offset: Offset(0, 8),
-              ),
-            ],
+    return AlertDialog(
+      title: Text(widget.productName),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(6),
+        ],
+        decoration: InputDecoration(labelText: 'Jumlah (maks ${widget.maxStock})'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        TextButton(
+          onPressed: () {
+            final parsed = int.tryParse(_controller.text) ?? 0;
+            Navigator.pop(context, parsed);
+          },
+          child: const Text('Atur'),
+        ),
+      ],
+    );
+  }
+}
+
+String _greeting() {
+  final hour = DateTime.now().hour;
+  if (hour < 11) return 'Selamat pagi,';
+  if (hour < 15) return 'Selamat siang,';
+  if (hour < 18) return 'Selamat sore,';
+  return 'Selamat malam,';
+}
+
+/// Kartu ringkasan kasir: profil singkat, omset hari ini, dan alamat toko.
+class _WelcomeCard extends StatelessWidget {
+  const _WelcomeCard({
+    required this.profile,
+    required this.todayOmset,
+    required this.todayTrxCount,
+  });
+
+  final ShopProfile profile;
+  final int todayOmset;
+  final int todayTrxCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceOn(context),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33B8480A),
+            blurRadius: 18,
+            offset: Offset(0, 8),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  ProfileAvatar(radius: 26, onTap: openProfileSheet),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _greeting(),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.mutedOn(context),
-                          ),
-                        ),
-                        Text(
-                          p.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textOn(context),
-                          ),
-                        ),
-                        Text(
-                          '${p.role} • ${p.shop}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.mutedOn(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.yolkSoft,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
+              const ProfileAvatar(radius: 26, onTap: openProfileSheet),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Omset hari ini',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              rupiah(s.todayOmset),
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.orangeDeep,
-                              ),
-                            ),
-                          ),
-                        ],
+                    Text(
+                      _greeting(),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.mutedOn(context),
                       ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          '${s.todayTrx.length}',
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.text,
-                          ),
-                        ),
-                        const Text(
-                          'transaksi',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      profile.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textOn(context),
+                      ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(
-                    Icons.location_on_rounded,
-                    size: 18,
-                    color: AppColors.orange,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      p.address,
-                      maxLines: 2,
+                    Text(
+                      '${profile.role} • ${profile.shop}',
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12.5,
                         color: AppColors.mutedOn(context),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
-        );
-      },
-    );
-  }
-}
-
-class _SearchRow extends StatelessWidget {
-  const _SearchRow({
-    required this.filterActive,
-    required this.onChanged,
-    required this.onFilter,
-  });
-
-  final bool filterActive;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onFilter;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: TextField(
-            onChanged: onChanged,
-            decoration: InputDecoration(
-              hintText: 'Cari produk',
-              hintStyle: TextStyle(color: AppColors.mutedOn(context)),
-              fillColor: AppColors.fieldOn(context),
-              prefixIcon: Icon(
-                Icons.search_rounded,
-                color: AppColors.mutedOn(context),
-              ),
-              contentPadding: const EdgeInsets.symmetric(vertical: 14),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(30),
-                borderSide: BorderSide.none,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(30),
-                borderSide: BorderSide.none,
-              ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.yolkSoft,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Omset hari ini',
+                        style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          rupiah(todayOmset),
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.orangeDeep,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '$todayTrxCount',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    const Text(
+                      'transaksi',
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ),
-        const SizedBox(width: 10),
-        FilterButton(active: filterActive, onTap: onFilter),
-      ],
-    );
-  }
-}
-
-// Tombol filter bulat (titik merah bila filter aktif)
-class FilterButton extends StatelessWidget {
-  const FilterButton({super.key, required this.active, required this.onTap});
-
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Material(
-          color: AppColors.surfaceOn(context),
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: const SizedBox(
-              width: 50,
-              height: 50,
-              child: Icon(Icons.tune_rounded, color: AppColors.orange),
-            ),
-          ),
-        ),
-        if (active)
-          Positioned(
-            top: 2,
-            right: 2,
-            child: Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(
-                color: AppColors.danger,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.location_on_rounded,
+                size: 18,
+                color: AppColors.orange,
               ),
-            ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  profile.address,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.mutedOn(context),
+                  ),
+                ),
+              ),
+            ],
           ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({required this.selected, required this.onSelected});
+  const _CategoryRow({
+    required this.categories,
+    required this.categoryImages,
+    required this.selected,
+    required this.onSelected,
+  });
 
+  final List<String> categories;
+  final Map<String, String?> categoryImages;
   final String selected;
   final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    final state = AppState.instance;
-    final categories = <String>['Semua', ...state.categories];
+    final allCategories = <String>['Semua', ...categories];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
@@ -537,7 +540,7 @@ class _CategoryRow extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            for (final name in categories) ...[
+            for (final name in allCategories) ...[
               GestureDetector(
                 onTap: () => onSelected(name),
                 child: SizedBox(
@@ -564,10 +567,15 @@ class _CategoryRow extends StatelessWidget {
                                     ? Colors.white
                                     : AppColors.orange,
                               )
-                            : _CategoryImage(
-                                name: name,
-                                path: state.categoryImages[name],
-                                selected: selected == name,
+                            : SafeFileImage(
+                                path: categoryImages[name],
+                                fallback: Icon(
+                                  categoryIcon(name),
+                                  size: 28,
+                                  color: selected == name
+                                      ? Colors.white
+                                      : AppColors.orange,
+                                ),
                               ),
                       ),
                       const SizedBox(height: 6),
@@ -596,39 +604,6 @@ class _CategoryRow extends StatelessWidget {
   }
 }
 
-class _CategoryImage extends StatelessWidget {
-  const _CategoryImage({
-    required this.name,
-    required this.path,
-    required this.selected,
-  });
-
-  final String name;
-  final String? path;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    if (path != null && path!.isNotEmpty) {
-      return Image.file(
-        File(path!),
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => Icon(
-          categoryIcon(name),
-          size: 28,
-          color: selected ? Colors.white : AppColors.orange,
-        ),
-      );
-    }
-    return Icon(
-      categoryIcon(name),
-      size: 28,
-      color: selected ? Colors.white : AppColors.orange,
-    );
-  }
-}
-
-// Bar melayang: ringkasan keranjang dan tombol keranjang
 class _CheckoutBar extends StatelessWidget {
   const _CheckoutBar({
     required this.count,

@@ -1,42 +1,46 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+/// Pengelola koneksi dan query SQLite lokal untuk aplikasi Kastok.
 class DatabaseHelper {
   DatabaseHelper._();
   static final instance = DatabaseHelper._();
 
-  Database? _database;
+  Future<Database>? _openFuture;
 
-  Future<Database> get database async {
-    _database ??= await _open();
-    return _database!;
+  /// Mengembalikan instance database yang sama meski dipanggil bersamaan saat startup.
+  Future<Database> get database {
+    return _openFuture ??= _open().catchError((Object error) {
+      _openFuture = null;
+      throw error;
+    });
   }
 
   Future<Database> _open() async {
-    final path = p.join(await getDatabasesPath(), 'kastok.db');
+    final dbPath = p.join(await getDatabasesPath(), 'kastok.db');
     return openDatabase(
-      path,
+      dbPath,
       version: 3,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
-        await db.execute(
-          'CREATE TABLE IF NOT EXISTS categories (name TEXT PRIMARY KEY, image_path TEXT)',
-        );
       },
       onCreate: (db, version) async {
-        await db.execute(
-          '''
+        await db.execute('''
+          CREATE TABLE categories (
+            name TEXT PRIMARY KEY,
+            image_path TEXT
+          )
+        ''');
+        await db.execute('''
           CREATE TABLE profile (
             id INTEGER PRIMARY KEY,
             name TEXT NOT NULL,
             shop TEXT NOT NULL,
-            role TEXT NOT NOT NULL,
+            role TEXT NOT NULL,
             address TEXT NOT NULL,
             photo_path TEXT
           )
-        '''
-              .replaceAll('role TEXT NOT NOT NULL', 'role TEXT NOT NULL'),
-        );
+        ''');
         await db.execute('''
           CREATE TABLE products (
             id INTEGER PRIMARY KEY,
@@ -56,19 +60,16 @@ class DatabaseHelper {
             daily_order INTEGER NOT NULL
           )
         ''');
-        await db.execute(
-          '''
+        await db.execute('''
           CREATE TABLE transaction_items (
             transaction_id INTEGER NOT NULL,
             product_id INTEGER NOT NULL,
             name TEXT NOT NULL,
-            qty INTEGER NOT NOT NULL,
+            qty INTEGER NOT NULL,
             price INTEGER NOT NULL,
             FOREIGN KEY(transaction_id) REFERENCES transactions(id) ON DELETE CASCADE
           )
-        '''
-              .replaceAll('qty INTEGER NOT NOT NULL', 'qty INTEGER NOT NULL'),
-        );
+        ''');
         await db.execute('''
           CREATE TABLE expenses (
             id INTEGER PRIMARY KEY,
@@ -81,18 +82,16 @@ class DatabaseHelper {
         ''');
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        final categoryColumns = await db.rawQuery(
-          'PRAGMA table_info(categories)',
+        await db.execute(
+          'CREATE TABLE IF NOT EXISTS categories (name TEXT PRIMARY KEY, image_path TEXT)',
         );
-        if (!categoryColumns.any((column) => column['name'] == 'image_path')) {
+        final categoryCols = await db.rawQuery('PRAGMA table_info(categories)');
+        if (!categoryCols.any((col) => col['name'] == 'image_path')) {
           await db.execute('ALTER TABLE categories ADD COLUMN image_path TEXT');
         }
-        final transactionColumns = await db.rawQuery(
-          'PRAGMA table_info(transactions)',
-        );
-        if (!transactionColumns.any(
-          (column) => column['name'] == 'daily_order',
-        )) {
+
+        final trxCols = await db.rawQuery('PRAGMA table_info(transactions)');
+        if (!trxCols.any((col) => col['name'] == 'daily_order')) {
           await db.execute(
             'ALTER TABLE transactions ADD COLUMN daily_order INTEGER NOT NULL DEFAULT 0',
           );
@@ -109,10 +108,11 @@ class DatabaseHelper {
 
   Future<void> upsertProfile(Map<String, Object?> data) async {
     final db = await database;
-    await db.insert('profile', {
-      ...data,
-      'id': 1,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert(
+      'profile',
+      {...data, 'id': 1},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<List<Map<String, Object?>>> getProducts() async {
@@ -153,21 +153,30 @@ class DatabaseHelper {
     await db.delete('expenses', where: 'id = ?', whereArgs: [id]);
   }
 
+  /// Mengambil semua transaksi beserta itemnya hanya dengan 2 query (menghindari N+1 query).
   Future<List<Map<String, Object?>>> getTransactions() async {
     final db = await database;
-    final rows = await db.query('transactions', orderBy: 'time DESC');
-    final result = <Map<String, Object?>>[];
-    for (final row in rows) {
-      final items = await db.query(
-        'transaction_items',
-        where: 'transaction_id = ?',
-        whereArgs: [row['id']],
-      );
-      result.add({...row, 'items': items});
+    final trxRows = await db.query('transactions', orderBy: 'time DESC');
+    if (trxRows.isEmpty) return const [];
+
+    final allItems = await db.query('transaction_items');
+    final itemsByTrx = <int, List<Map<String, Object?>>>{};
+    for (final item in allItems) {
+      final trxId = item['transaction_id'] as int?;
+      if (trxId == null) continue;
+      itemsByTrx.putIfAbsent(trxId, () => []).add(item);
     }
-    return result;
+
+    return [
+      for (final row in trxRows)
+        {
+          ...row,
+          'items': itemsByTrx[row['id'] as int] ?? const <Map<String, Object?>>[],
+        },
+    ];
   }
 
+  /// Menyimpan transaksi, detail item, dan pengurangan stok secara atomik.
   Future<void> insertTransaction({
     required int id,
     required int time,
@@ -184,9 +193,10 @@ class DatabaseHelper {
         'daily_order': dailyOrder,
       });
       for (final item in items) {
-        await txn.insert('transaction_items', {...item, 'transaction_id': id});
-      }
-      for (final item in items) {
+        await txn.insert('transaction_items', {
+          ...item,
+          'transaction_id': id,
+        });
         await txn.rawUpdate(
           'UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?',
           [item['qty'], item['product_id']],
@@ -200,15 +210,13 @@ class DatabaseHelper {
     await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<List<String>> getCategories() async {
-    final db = await database;
-    final rows = await db.query('categories', orderBy: 'name ASC');
-    return rows.map((row) => row['name'] as String).toList();
-  }
-
   Future<Map<String, String?>> getCategoryImages() async {
     final db = await database;
-    final rows = await db.query('categories', columns: ['name', 'image_path']);
+    final rows = await db.query(
+      'categories',
+      columns: ['name', 'image_path'],
+      orderBy: 'name ASC',
+    );
     return {
       for (final row in rows)
         row['name'] as String: row['image_path'] as String?,
@@ -217,10 +225,11 @@ class DatabaseHelper {
 
   Future<void> addCategory(String name, {String? imagePath}) async {
     final db = await database;
-    await db.insert('categories', {
-      'name': name,
-      'image_path': imagePath,
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    await db.insert(
+      'categories',
+      {'name': name, 'image_path': imagePath},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
   }
 
   Future<void> updateCategoryImage(String name, String? imagePath) async {

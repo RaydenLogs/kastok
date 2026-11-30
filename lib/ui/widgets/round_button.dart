@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
 
-// Tombol bulat kecil (+ / -)
+/// Tombol bulat kecil untuk aksi tambah/kurang (+/-).
 class RoundButton extends StatelessWidget {
   const RoundButton({
     super.key,
@@ -29,7 +29,7 @@ class RoundButton extends StatelessWidget {
       shape: CircleBorder(
         side: filled
             ? BorderSide.none
-            : const BorderSide(color: AppColors.outline),
+            : BorderSide(color: AppColors.outlineOn(context)),
       ),
       child: InkWell(
         customBorder: const CircleBorder(),

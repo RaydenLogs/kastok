@@ -1,24 +1,23 @@
 import 'package:flutter/material.dart';
 
-import 'app_state.dart';
-import 'dummy_data.dart';
-import 'theme/app_theme.dart';
-import 'widgets/app_sheet.dart';
-import 'widgets/expense_sheet.dart';
-import 'widgets/product_form_sheet.dart';
-import 'widgets/profile_sheet.dart';
-import 'widgets/stock_adjust_sheet.dart';
-import 'widgets/settings_sheet.dart';
+import '../../core/theme/app_theme.dart';
+import '../../models/product.dart';
+import '../../state/app_state.dart';
+import '../widgets/app_sheet.dart';
+import '../widgets/expense_sheet.dart';
+import '../widgets/product_form_sheet.dart';
+import '../widgets/profile_sheet.dart';
+import '../widgets/settings_sheet.dart';
+import '../widgets/stock_adjust_sheet.dart';
 
-// Kunci shell + peluncur sheet global (dipakai header, sidebar, layar)
+/// Kunci global Scaffold utama dan indeks tab aktif.
 final shellScaffoldKey = GlobalKey<ScaffoldState>();
 final tabIndex = ValueNotifier<int>(0);
 
-BuildContext? get _ctx => shellScaffoldKey.currentContext;
+BuildContext? get _shellContext => shellScaffoldKey.currentContext;
 
-// Bila shell belum terpasang (mis. saat transisi), aksi diabaikan alih-alih crash.
-void _sheet(WidgetBuilder builder) {
-  final ctx = _ctx;
+void _openSheet(WidgetBuilder builder) {
+  final ctx = _shellContext;
   if (ctx == null) return;
   showAppSheet<void>(ctx, builder);
 }
@@ -26,33 +25,36 @@ void _sheet(WidgetBuilder builder) {
 void openSidebar() => shellScaffoldKey.currentState?.openDrawer();
 void closeSidebar() => shellScaffoldKey.currentState?.closeDrawer();
 
-void showSnack(String msg, {bool error = false}) {
-  final ctx = _ctx;
+/// Menampilkan pesan singkat (SnackBar) di Scaffold utama dengan aman.
+void showSnack(String message, {bool error = false}) {
+  final ctx = _shellContext;
   if (ctx == null) return;
   ScaffoldMessenger.of(ctx)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(msg),
+        content: Text(message),
         backgroundColor: error ? AppColors.danger : null,
       ),
     );
 }
 
-void openProfileSheet() => _sheet((_) => const ProfileSheet());
-void openEditProfile() => _sheet((_) => const EditProfileSheet());
-void openExpenseSheet() => _sheet((_) => const ExpenseSheet());
+void openProfileSheet() => _openSheet((_) => const ProfileSheet());
+void openEditProfile() => _openSheet((_) => const EditProfileSheet());
+void openExpenseSheet() => _openSheet((_) => const ExpenseSheet());
+void openSettings() => _openSheet((_) => const SettingsSheet());
+
 void openAdjustStock(StockMode mode) =>
-    _sheet((_) => StockAdjustSheet(mode: mode));
+    _openSheet((_) => StockAdjustSheet(mode: mode));
 
 void openProductForm({Product? product}) {
-  _sheet(
+  _openSheet(
     (_) => ProductFormSheet(
       product: product,
-      onSave: (p) {
-        AppState.instance.upsertProduct(p);
+      onSave: (saved) {
+        AppState.instance.upsertProduct(saved);
         showSnack(
-          product == null ? '${p.name} ditambahkan' : 'Perubahan disimpan',
+          product == null ? '${saved.name} ditambahkan' : 'Perubahan disimpan',
         );
       },
       onDelete: product == null
@@ -65,9 +67,9 @@ void openProductForm({Product? product}) {
   );
 }
 
-// Dua jalur: produk sudah ada (tambah stok) / produk baru (form + gambar)
+/// Membuka pilihan alur tambah produk: tambah stok produk lama atau daftarkan produk baru.
 void openAddChooser() {
-  _sheet(
+  _openSheet(
     (sheetCtx) => AddProductChooser(
       onExisting: () {
         Navigator.pop(sheetCtx);
@@ -81,23 +83,21 @@ void openAddChooser() {
   );
 }
 
-void openSettings() => _sheet((_) => const SettingsSheet());
-
 Future<void> confirmLogout() async {
-  final ctx = _ctx;
+  final ctx = _shellContext;
   if (ctx == null) return;
-  final ok = await showDialog<bool>(
+  final confirmed = await showDialog<bool>(
     context: ctx,
-    builder: (ctx) => AlertDialog(
+    builder: (dialogCtx) => AlertDialog(
       title: const Text('Keluar dari akun?'),
       content: const Text('Anda perlu masuk lagi untuk memakai Kastok.'),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
+          onPressed: () => Navigator.pop(dialogCtx, false),
           child: const Text('Batal'),
         ),
         TextButton(
-          onPressed: () => Navigator.pop(ctx, true),
+          onPressed: () => Navigator.pop(dialogCtx, true),
           child: const Text(
             'Keluar',
             style: TextStyle(color: AppColors.danger),
@@ -106,5 +106,5 @@ Future<void> confirmLogout() async {
       ],
     ),
   );
-  if (ok == true) showSnack('Berhasil keluar (demo UI)');
+  if (confirmed == true) showSnack('Berhasil keluar (demo UI)');
 }

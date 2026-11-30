@@ -1,21 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../actions.dart';
-import '../app_state.dart';
+import '../../core/utils/formatters.dart';
+import '../../models/expense.dart';
+import '../../state/app_state.dart';
+import '../navigation/app_navigator.dart';
 import 'app_sheet.dart';
 import 'pill_chip.dart';
 
-const kExpenseCategories = ['Bahan', 'Operasional', 'Gaji', 'Lainnya'];
-
-IconData expenseIcon(String c) => switch (c) {
-  'Bahan' => Icons.shopping_basket_rounded,
-  'Operasional' => Icons.bolt_rounded,
-  'Gaji' => Icons.badge_rounded,
-  _ => Icons.receipt_long_rounded,
-};
-
-// Form catatan pengeluaran
+/// Formulir pencatatan pengeluaran toko.
 class ExpenseSheet extends StatefulWidget {
   const ExpenseSheet({super.key});
 
@@ -24,30 +17,31 @@ class ExpenseSheet extends StatefulWidget {
 }
 
 class _ExpenseSheetState extends State<ExpenseSheet> {
-  final _key = GlobalKey<FormState>();
-  final _title = TextEditingController();
-  final _amount = TextEditingController();
-  final _note = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _titleController = TextEditingController();
+  final _amountController = TextEditingController();
+  final _noteController = TextEditingController();
   String _category = kExpenseCategories.first;
 
   @override
   void dispose() {
-    _title.dispose();
-    _amount.dispose();
-    _note.dispose();
+    _titleController.dispose();
+    _amountController.dispose();
+    _noteController.dispose();
     super.dispose();
   }
 
   void _submit() {
-    if (!_key.currentState!.validate()) return;
-    AppState.instance.addExpense(
+    if (!_formKey.currentState!.validate()) return;
+    final state = AppState.instance;
+    state.addExpense(
       Expense(
-        id: DateTime.now().millisecondsSinceEpoch,
-        title: _title.text.trim(),
+        id: state.nextExpenseId(),
+        title: _titleController.text.trim(),
         category: _category,
-        amount: int.parse(_amount.text),
+        amount: int.parse(_amountController.text),
         time: DateTime.now(),
-        note: _note.text.trim(),
+        note: _noteController.text.trim(),
       ),
     );
     Navigator.pop(context);
@@ -60,35 +54,40 @@ class _ExpenseSheetState extends State<ExpenseSheet> {
       title: 'Catat Pengeluaran',
       subtitle: 'Biaya bahan, operasional, dan lainnya',
       child: Form(
-        key: _key,
+        key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TextFormField(
-              controller: _title,
+              controller: _titleController,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(labelText: 'Keperluan'),
-              validator: (v) => (v == null || v.trim().isEmpty)
+              validator: (value) => (value == null || value.trim().isEmpty)
                   ? 'Keperluan wajib diisi'
                   : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
-              controller: _amount,
+              controller: _amountController,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(12),
+              ],
               decoration: const InputDecoration(
                 labelText: 'Nominal',
                 prefixText: 'Rp ',
               ),
-              validator: (v) {
-                final n = int.tryParse(v ?? '');
-                return (n == null || n < 1) ? 'Nominal wajib diisi' : null;
+              validator: (value) {
+                final amount = int.tryParse(value ?? '');
+                return (amount == null || amount < 1)
+                    ? 'Nominal wajib diisi'
+                    : null;
               },
             ),
             const SizedBox(height: 12),
             TextFormField(
-              controller: _note,
+              controller: _noteController,
               decoration: const InputDecoration(
                 labelText: 'Catatan (opsional)',
               ),
@@ -98,12 +97,12 @@ class _ExpenseSheetState extends State<ExpenseSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final c in kExpenseCategories)
+                for (final category in kExpenseCategories)
                   PillChip(
-                    label: c,
-                    icon: expenseIcon(c),
-                    selected: _category == c,
-                    onTap: () => setState(() => _category = c),
+                    label: category,
+                    icon: expenseIcon(category),
+                    selected: _category == category,
+                    onTap: () => setState(() => _category = category),
                   ),
               ],
             ),

@@ -1,32 +1,44 @@
 lib/
-├── main.dart
+├── main.dart                         # Entry point & MaterialApp (rebuild hanya saat tema berubah)
+├── core/
+│   ├── theme/
+│   │   └── app_theme.dart            # Palet warna (AppColors) & tema terang/gelap (AppTheme)
+│   └── utils/
+│       └── formatters.dart           # Format rupiah, jam/tanggal, dan ikon kategori/pengeluaran
+├── data/
+│   └── database_helper.dart          # Pengelola SQLite lokal (koneksi tunggal, batch query, transaksi atomik)
+├── models/
+│   ├── expense.dart                  # Model Expense & kExpenseCategories
+│   ├── product.dart                  # Model Product, StockMode, ProductFilter, ProductSort, StockStatus
+│   ├── shop_profile.dart             # Model ShopProfile
+│   └── transaction.dart              # Model Trx, TrxItem, ChartSeries, OmsetRange, BestSeller
+├── state/
+│   └── app_state.dart                # State terpusat aplikasi & logika laporan
 └── ui/
-    ├── actions.dart
-    ├── app_state.dart
-    ├── database_helper.dart
-    ├── dummy_data.dart
-    ├── format.dart
+    ├── navigation/
+    │   ├── app_navigator.dart        # Helper global (tabIndex, drawer, snackbar, dialog, bottom sheet)
+    │   └── main_navigation.dart      # Kerangka utama (Scaffold + Drawer + NavigationBar)
     ├── screens/
-    │   ├── cashier_screen.dart
-    │   ├── inventory_screen.dart
-    │   ├── main_navigation.dart
-    │   └── report_screen.dart
-    ├── theme/
-    │   └── app_theme.dart
+    │   ├── cashier_screen.dart       # Halaman Kasir (katalog, keranjang, checkout)
+    │   ├── inventory_screen.dart     # Halaman Stok (ringkasan kategori, daftar stok, restock +10)
+    │   └── report_screen.dart        # Halaman Laporan (grafik omset, terlaris, stok menipis, pengeluaran)
     └── widgets/
-        ├── app_header.dart
-        ├── app_sheet.dart
-        ├── app_sidebar.dart
-        ├── checkout_sheet.dart
-        ├── expense_sheet.dart
-        ├── filter_sheet.dart
-        ├── image_pick_box.dart
-        ├── omset_bar_chart.dart
-        ├── pill_chip.dart
-        ├── product_card.dart
-        ├── product_form_sheet.dart
-        ├── profile_sheet.dart
-        ├── round_button.dart
-        ├── settings_sheet.dart
-        ├── stock_adjust_sheet.dart
-        └── stock_tile.dart
+        ├── app_header.dart           # Header gradien bergelombang & ProfileAvatar
+        ├── app_sheet.dart            # Kerangka bottom sheet aman dari keyboard
+        ├── app_sidebar.dart          # Drawer navigasi & aksi cepat
+        ├── checkout_sheet.dart       # Bottom sheet keranjang & pembayaran
+        ├── expense_sheet.dart        # Bottom sheet catat pengeluaran
+        ├── filter_button.dart        # Tombol filter bulat dengan indikator aktif
+        ├── filter_sheet.dart         # Bottom sheet filter & urutkan produk
+        ├── image_pick_box.dart       # Pemilih gambar kamera/galeri
+        ├── omset_bar_chart.dart      # Diagram batang omset
+        ├── pill_chip.dart            # Chip pilihan kategori/filter
+        ├── product_card.dart         # Kartu produk di halaman Kasir
+        ├── product_form_sheet.dart   # Form tambah/ubah produk
+        ├── profile_sheet.dart        # Sheet profil & edit profil
+        ├── round_button.dart         # Tombol bulat +/-
+        ├── safe_file_image.dart      # Penampil gambar file lokal yang aman dari path kosong/hilang
+        ├── search_bar_row.dart       # Bar pencarian + tombol filter bersama
+        ├── settings_sheet.dart       # Sheet pengaturan tema, kategori, dan reset data
+        ├── stock_adjust_sheet.dart   # Sheet tambah/kurangi stok manual
+        └── stock_tile.dart           # Kartu baris produk di halaman Stok

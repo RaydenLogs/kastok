@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
 
 class PillChip extends StatelessWidget {
   const PillChip({
@@ -18,8 +18,8 @@ class PillChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Teks gelap di atas oranye lebih terbaca daripada kuning di atas oranye.
-    final fg = selected ? AppColors.text : AppColors.textOn(context);
+    // Teks gelap di atas oranye lebih terbaca daripada putih/kuning di atas oranye.
+    final fgColor = selected ? AppColors.text : AppColors.textOn(context);
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -29,7 +29,9 @@ class PillChip extends StatelessWidget {
           color: selected ? AppColors.orange : AppColors.surfaceOn(context),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: selected ? AppColors.orangeDeep : AppColors.outline,
+            color: selected
+                ? AppColors.orangeDeep
+                : AppColors.outlineOn(context),
             width: 1.4,
           ),
         ),
@@ -37,7 +39,7 @@ class PillChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 16, color: fg),
+              Icon(icon, size: 16, color: fgColor),
               const SizedBox(width: 6),
             ],
             Text(
@@ -45,7 +47,7 @@ class PillChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: fg,
+                color: fgColor,
               ),
             ),
           ],

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'ui/app_state.dart';
-import 'ui/screens/main_navigation.dart';
-import 'ui/theme/app_theme.dart';
+import 'core/theme/app_theme.dart';
+import 'state/app_state.dart';
+import 'ui/navigation/main_navigation.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +18,8 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
+  late ThemeMode _themeMode = AppState.instance.themeMode;
+
   @override
   void initState() {
     super.initState();
@@ -31,18 +33,21 @@ class _MyAppState extends State<MyApp> {
   }
 
   void _onStateChanged() {
-    if (mounted) setState(() {});
+    // Hanya rebuild root MaterialApp jika tema benar-benar berubah.
+    final nextMode = AppState.instance.themeMode;
+    if (mounted && nextMode != _themeMode) {
+      setState(() => _themeMode = nextMode);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = AppState.instance;
     return MaterialApp(
       title: 'Kastok',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: state.themeMode,
+      themeMode: _themeMode,
       home: const MainNavigation(),
     );
   }

@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../actions.dart';
-import '../app_state.dart';
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
+import '../../models/product.dart';
+import '../../state/app_state.dart';
+import '../navigation/app_navigator.dart';
 import 'app_header.dart';
-import 'stock_adjust_sheet.dart';
 
-// Sidebar: navigasi + aksi cepat
+/// Drawer navigasi cepat dan ringkasan profil toko.
 class AppSidebar extends StatelessWidget {
   const AppSidebar({super.key});
 
-  // Tutup drawer lalu jalankan aksi
   void _run(VoidCallback action) {
     closeSidebar();
     action();
@@ -27,28 +26,28 @@ class AppSidebar extends StatelessWidget {
         children: [
           const _SidebarHeader(),
           Expanded(
-            child: ListenableBuilder(
-              listenable: tabIndex,
-              builder: (context, _) => ListView(
+            child: ValueListenableBuilder<int>(
+              valueListenable: tabIndex,
+              builder: (context, currentTab, _) => ListView(
                 padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
                 children: [
                   const _Section('Menu'),
                   _Tile(
                     icon: Icons.point_of_sale_rounded,
                     label: 'Kasir',
-                    selected: tabIndex.value == 0,
+                    selected: currentTab == 0,
                     onTap: () => _run(() => tabIndex.value = 0),
                   ),
                   _Tile(
                     icon: Icons.inventory_2_rounded,
                     label: 'Stok',
-                    selected: tabIndex.value == 1,
+                    selected: currentTab == 1,
                     onTap: () => _run(() => tabIndex.value = 1),
                   ),
                   _Tile(
                     icon: Icons.bar_chart_rounded,
                     label: 'Laporan',
-                    selected: tabIndex.value == 2,
+                    selected: currentTab == 2,
                     onTap: () => _run(() => tabIndex.value = 2),
                   ),
                   const _Section('Aksi Cepat'),
@@ -76,7 +75,7 @@ class AppSidebar extends StatelessWidget {
               ),
             ),
           ),
-          const Divider(height: 1, color: AppColors.outline),
+          Divider(height: 1, color: AppColors.outlineOn(context)),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
             child: SafeArea(
@@ -127,7 +126,7 @@ class _SidebarHeader extends StatelessWidget {
             child: ListenableBuilder(
               listenable: AppState.instance,
               builder: (context, _) {
-                final p = AppState.instance.profile;
+                final profile = AppState.instance.profile;
                 return Row(
                   children: [
                     const ProfileAvatar(radius: 30),
@@ -137,7 +136,7 @@ class _SidebarHeader extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            p.name,
+                            profile.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -147,7 +146,7 @@ class _SidebarHeader extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '${p.role} • ${p.shop}',
+                            '${profile.role} • ${profile.shop}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -212,7 +211,7 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = danger
+    final textColor = danger
         ? AppColors.danger
         : selected
         ? AppColors.orangeDeep
@@ -235,12 +234,16 @@ class _Tile extends StatelessWidget {
                   size: 24,
                 ),
                 const SizedBox(width: 14),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: color,
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: textColor,
+                    ),
                   ),
                 ),
               ],

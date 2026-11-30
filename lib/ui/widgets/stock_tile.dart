@@ -1,12 +1,11 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
-import '../dummy_data.dart';
-import '../format.dart';
-import '../theme/app_theme.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../models/product.dart';
+import 'safe_file_image.dart';
 
-// Baris produk di halaman Stok
+/// Baris produk di halaman Stok dengan tombol restock cepat +10.
 class StockTile extends StatelessWidget {
   const StockTile({
     super.key,
@@ -16,8 +15,8 @@ class StockTile extends StatelessWidget {
   });
 
   final Product product;
-  final VoidCallback onRestock; // tombol +10
-  final VoidCallback onTap; // buka form ubah
+  final VoidCallback onRestock;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +44,7 @@ class StockTile extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                _Thumb(product: product),
+                _StockThumb(product: product),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -130,14 +129,14 @@ class StockTile extends StatelessWidget {
   }
 }
 
-class _Thumb extends StatelessWidget {
-  const _Thumb({required this.product});
+class _StockThumb extends StatelessWidget {
+  const _StockThumb({required this.product});
 
   final Product product;
 
   @override
   Widget build(BuildContext context) {
-    final icon = Icon(product.icon, color: AppColors.orange);
+    final fallbackIcon = Icon(product.icon, color: AppColors.orange);
     return Container(
       width: 54,
       height: 54,
@@ -150,13 +149,7 @@ class _Thumb extends StatelessWidget {
           colors: [AppColors.yolkSoft, AppColors.orangeSoft],
         ),
       ),
-      child: product.imagePath == null
-          ? icon
-          : Image.file(
-              File(product.imagePath!),
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => icon,
-            ),
+      child: SafeFileImage(path: product.imagePath, fallback: fallbackIcon),
     );
   }
 }
