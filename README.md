@@ -60,6 +60,49 @@ Kastok ditujukan untuk:
 - Pengelola usaha kecil yang belum menggunakan sistem kasir berbayar.
 - Pengguna yang menginginkan aplikasi sederhana dan dapat digunakan secara lokal.
 
+## Cara Penggunaan Aplikasi
+
+### 1. Mengatur Profil Toko & Kategori Awal
+
+1. Buka menu **Sidebar** melalui ikon garis tiga di pojok kiri atas, atau ketuk **foto profil** pada kartu selamat datang di tab **Kasir**.
+2. Pilih **Edit Profil** untuk mengisi nama kasir, nama toko, alamat toko, dan foto profil.
+3. Buka **Pengaturan** dari sidebar, lalu tekan **Tambah** pada bagian **Kategori Produk** untuk membuat kategori (opsional: tambahkan foto kategori).
+
+### 2. Menambah & Mengelola Stok Produk (Tab Stok)
+
+1. Buka tab **Stok** pada navigasi bawah.
+2. Tekan tombol **Tambah Produk** di kanan bawah:
+   - Pilih **Produk Baru** untuk mendaftarkan barang baru (foto, nama, harga, stok awal, stok minimum, dan kategori).
+   - Pilih **Produk Sudah Ada** untuk menambah jumlah stok barang yang sudah terdaftar.
+3. Gunakan tombol **+10** pada setiap kartu produk untuk menambah stok secara cepat, atau ketuk kartu produk untuk mengubah detail maupun menghapus produk.
+4. Tekan tombol **Kurangi Stok** apabila ada stok keluar di luar penjualan (misalnya barang **Rusak**, **Kadaluarsa**, **Hilang**, atau **Lainnya**).
+5. Produk dengan jumlah stok kurang dari atau sama dengan stok minimum akan otomatis ditandai **Menipis** atau **Habis**.
+
+### 3. Melayani Transaksi Penjualan (Tab Kasir)
+
+1. Buka tab **Kasir** pada navigasi bawah.
+2. Pilih kategori di bagian atas atau gunakan kolom pencarian dan tombol filter untuk menemukan produk.
+3. Ketuk kartu produk atau tombol **+** untuk memasukkan item ke keranjang:
+   - Gunakan tombol **-** / **+** untuk mengubah jumlah per 1 item.
+   - Ketuk **angka jumlah** di tengah stepper untuk mengetik jumlah pesanan secara manual.
+4. Ketuk bilah keranjang berwarna gelap di bagian bawah layar untuk membuka halaman pembayaran.
+5. Masukkan nominal uang bayar (atau pilih tombol cepat **Uang pas**, **Rp50.000**, atau **Rp100.000**), periksa kembalian, lalu tekan **Bayar**.
+6. Stok produk otomatis berkurang dan transaksi tersimpan ke riwayat harian.
+
+### 4. Memantau Laporan & Mencatat Pengeluaran (Tab Laporan)
+
+1. Buka tab **Laporan** pada navigasi bawah untuk melihat jumlah item terjual dan total transaksi hari ini.
+2. Pada kartu **Total omset**, pilih rentang waktu (**1 Jam**, **1 Hari**, **1 Minggu**, **1 Bulan**, atau **1 Tahun**) untuk memantau grafik penjualan.
+3. Gunakan **Filter Kategori** untuk melihat daftar **Item Terlaris** dan **Stok Menipis** per kategori.
+4. Pada bagian **Catatan Pengeluaran**, tekan **+ Catat** untuk mencatat biaya bahan, operasional, gaji, atau lainnya agar selisih **Omset - pengeluaran** langsung terhitung.
+5. Gulir ke bawah untuk melihat **Riwayat Transaksi** terbaru lengkap dengan kode struk dan nominal kembalian.
+
+### 5. Mengatur Tema & Reset Data
+
+1. Buka **Sidebar -> Pengaturan**.
+2. Pilih mode tampilan **Terang** atau **Gelap**.
+3. Jika ingin mengosongkan seluruh data produk, kategori, transaksi, pengeluaran, dan profil, tekan **Hapus Semua Data** lalu konfirmasi.
+
 ## Cara Menjalankan Aplikasi
 
 ### Persyaratan
@@ -79,21 +122,28 @@ Pastikan perangkat telah memiliki:
    flutter pub get
    ```
 
-3. Jalankan aplikasi:
+3. (Opsional) Jika mengubah ikon aplikasi pada `assets/icon/app_icon.jpg`, perbarui ikon launcher Android dengan:
+
+   ```bash
+   dart run flutter_launcher_icons
+   ```
+
+4. Jalankan aplikasi:
 
    ```bash
    flutter run
    ```
 
-4. Pilih perangkat Android atau emulator yang tersedia.
+5. Pilih perangkat Android atau emulator yang tersedia.
 
 ## Teknologi yang Digunakan
 
 - **Flutter** untuk antarmuka aplikasi.
 - **Dart** sebagai bahasa pemrograman.
-- **SQLite (sqflite)** untuk penyimpanan data lokal.
+- **SQLite (`sqflite`)** untuk penyimpanan data lokal.
 - **Shared Preferences** untuk menyimpan pengaturan aplikasi.
 - **Image Picker** untuk memilih foto produk dan kategori.
+- **Flutter Launcher Icons** untuk menghasilkan ikon aplikasi Android.
 
 ## Penyimpanan Data
 
