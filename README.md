@@ -136,6 +136,10 @@ Pastikan perangkat telah memiliki:
 
 5. Pilih perangkat Android atau emulator yang tersedia.
 
+## Download
+link download (DEMO) via mediafire:
+https://www.mediafire.com/file/dbfz3z02icbtxlt/kastok_demo.apk/file
+
 ## Teknologi yang Digunakan
 
 - **Flutter** untuk antarmuka aplikasi.
