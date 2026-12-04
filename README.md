@@ -41,11 +41,9 @@
 
 ---
 
-## 📥 Download Demo
+## 📥 Download
 
-| Versi | Tautan |
-|---|---|
-| Demo (APK) | [Mediafire: kastok_demo.apk](https://www.mediafire.com/file/dbfz3z02icbtxlt/kastok_demo.apk/file) |
+Kastok v0.1.3-alpha.1 (Latest): [Download APK](https://github.com/RaydenLogs/kastok/releases/download/v0.1.3-alpha.1/Kastok.apk)
 
 ---
 
