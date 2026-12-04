@@ -17,7 +17,7 @@
 ## 📑 Daftar Isi
 
 1. [Tentang Aplikasi](#-tentang-aplikasi)
-2. [Download Demo](#-download-demo)
+2. [Download Demo](#-download)
 3. [Status & Batasan Versi Demo](#-status--batasan-versi-demo)
 4. [Ringkasan Fitur](#-ringkasan-fitur)
 5. [Peta Navigasi](#-peta-navigasi)
