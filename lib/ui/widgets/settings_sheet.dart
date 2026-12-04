@@ -2,66 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../state/app_state.dart';
+import '../navigation/app_navigator.dart';
 import 'app_sheet.dart';
-import 'image_pick_box.dart';
+import 'category_sheet.dart';
+import 'menu_row.dart';
 
-/// Bottom sheet pengaturan tema, kategori produk, dan reset data.
+/// Bottom sheet pengaturan: menu akun, integrasi, tema, kategori, dan hapus data.
 class SettingsSheet extends StatelessWidget {
   const SettingsSheet({super.key});
 
-  Future<void> _addCategory(BuildContext context) async {
-    final result = await showDialog<_NewCategoryInput>(
-      context: context,
-      builder: (_) => const _AddCategoryDialog(),
-    );
-    if (result != null && result.name.isNotEmpty) {
-      await AppState.instance.addCategory(
-        result.name,
-        imagePath: result.imagePath,
-      );
-    }
-  }
-
-  Future<void> _confirmDeleteCategory(
-    BuildContext context,
-    String category,
-  ) async {
-    final usedCount = AppState.instance.products
-        .where((p) => p.category == category)
-        .length;
-
-    if (usedCount == 0) {
-      await AppState.instance.deleteCategory(category);
-      return;
-    }
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Text('Hapus kategori "$category"?'),
-        content: Text(
-          'Kategori ini masih dipakai oleh $usedCount produk. '
-          'Produk tersebut tetap tersimpan, namun tidak muncul di filter kategori ini.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, true),
-            child: const Text(
-              'Hapus',
-              style: TextStyle(color: AppColors.danger),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      await AppState.instance.deleteCategory(category);
-    }
+  void _soon(BuildContext context) {
+    Navigator.pop(context);
+    showSnack('Segera hadir');
   }
 
   Future<void> _confirmReset(BuildContext context) async {
@@ -79,6 +31,7 @@ class SettingsSheet extends StatelessWidget {
           ),
           FilledButton(
             style: const ButtonStyle(
+              minimumSize: WidgetStatePropertyAll(Size(96, 48)),
               backgroundColor: WidgetStatePropertyAll(AppColors.danger),
               foregroundColor: WidgetStatePropertyAll(Colors.white),
               textStyle: WidgetStatePropertyAll(
@@ -108,7 +61,7 @@ class SettingsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppSheet(
       title: 'Pengaturan',
-      subtitle: 'Tema dan kategori produk',
+      subtitle: 'Akun, toko, dan preferensi aplikasi',
       child: ListenableBuilder(
         listenable: AppState.instance,
         builder: (context, _) {
@@ -116,78 +69,59 @@ class SettingsSheet extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Tema', style: TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              SegmentedButton<ThemeMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: ThemeMode.light,
-                    icon: Icon(Icons.light_mode_rounded),
-                    label: Text('Terang'),
-                  ),
-                  ButtonSegment(
-                    value: ThemeMode.dark,
-                    icon: Icon(Icons.dark_mode_rounded),
-                    label: Text('Gelap'),
-                  ),
-                ],
-                selected: {state.themeMode},
-                onSelectionChanged: (value) => state.setThemeMode(value.first),
+              // Menu yang dipindahkan dari profil (Edit Profil tetap ada di profil juga)
+              MenuRow(
+                icon: Icons.edit_rounded,
+                label: 'Edit Profil',
+                onTap: () {
+                  Navigator.pop(context);
+                  openEditProfile();
+                },
               ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Kategori Produk',
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => _addCategory(context),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Tambah'),
-                  ),
-                ],
+              MenuRow(
+                icon: Icons.storefront_rounded,
+                label: 'Pengaturan Toko',
+                onTap: () => _soon(context),
               ),
-              if (state.categories.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    'Belum ada kategori',
-                    style: TextStyle(color: AppColors.mutedOn(context)),
-                  ),
-                )
-              else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final category in state.categories)
-                      InputChip(
-                        label: Text(category),
-                        deleteIcon: const Icon(Icons.close_rounded, size: 18),
-                        onDeleted: () =>
-                            _confirmDeleteCategory(context, category),
-                      ),
-                  ],
+              MenuRow(
+                icon: Icons.lock_outline_rounded,
+                label: 'Ganti PIN',
+                onTap: () => _soon(context),
+              ),
+              MenuRow(
+                icon: Icons.extension_rounded,
+                label: 'Integrasi',
+                onTap: () => _soon(context),
+              ),
+              MenuRow(
+                icon: Icons.palette_rounded,
+                label: 'Tema',
+                value: state.themeMode == ThemeMode.dark ? 'Gelap' : 'Terang',
+                onTap: () => showAppSheet<void>(
+                  context,
+                  (_) => const _ThemeSheet(),
                 ),
-              const SizedBox(height: 24),
+              ),
+              MenuRow(
+                icon: Icons.category_rounded,
+                label: 'Kategori Produk',
+                value: '${state.categories.length}',
+                onTap: () => showAppSheet<void>(
+                  context,
+                  (_) => const CategorySheet(),
+                ),
+              ),
+              MenuRow(
+                icon: Icons.help_outline_rounded,
+                label: 'Bantuan',
+                onTap: () => _soon(context),
+              ),
               Divider(color: AppColors.outlineOn(context)),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                style: const ButtonStyle(
-                  backgroundColor: WidgetStatePropertyAll(AppColors.danger),
-                  foregroundColor: WidgetStatePropertyAll(Colors.white),
-                  minimumSize: WidgetStatePropertyAll(Size.fromHeight(54)),
-                  shape: WidgetStatePropertyAll(StadiumBorder()),
-                  textStyle: WidgetStatePropertyAll(
-                    TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                onPressed: () => _confirmReset(context),
-                icon: const Icon(Icons.delete_forever_rounded),
-                label: const Text('Hapus Semua Data'),
+              MenuRow(
+                icon: Icons.delete_forever_rounded,
+                label: 'Hapus Data',
+                danger: true,
+                onTap: () => _confirmReset(context),
               ),
             ],
           );
@@ -197,67 +131,37 @@ class SettingsSheet extends StatelessWidget {
   }
 }
 
-class _NewCategoryInput {
-  const _NewCategoryInput(this.name, this.imagePath);
-  final String name;
-  final String? imagePath;
-}
-
-/// Dialog terpisah agar TextEditingController didispose aman setelah animasi dialog selesai.
-class _AddCategoryDialog extends StatefulWidget {
-  const _AddCategoryDialog();
-
-  @override
-  State<_AddCategoryDialog> createState() => _AddCategoryDialogState();
-}
-
-class _AddCategoryDialogState extends State<_AddCategoryDialog> {
-  final _controller = TextEditingController();
-  String? _photoPath;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+/// Bottom sheet kecil untuk memilih tema terang atau gelap.
+class _ThemeSheet extends StatelessWidget {
+  const _ThemeSheet();
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Kategori baru'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Nama kategori'),
-            ),
-            const SizedBox(height: 12),
-            ImagePickBox(
-              path: _photoPath,
-              circle: true,
-              label: 'Tambah foto kategori',
-              onChanged: (value) => setState(() => _photoPath = value),
-            ),
-          ],
-        ),
+    return AppSheet(
+      title: 'Tema',
+      subtitle: 'Pilih tampilan aplikasi',
+      child: ListenableBuilder(
+        listenable: AppState.instance,
+        builder: (context, _) {
+          final state = AppState.instance;
+          return SegmentedButton<ThemeMode>(
+            segments: const [
+              ButtonSegment(
+                value: ThemeMode.light,
+                icon: Icon(Icons.light_mode_rounded),
+                label: Text('Terang'),
+              ),
+              ButtonSegment(
+                value: ThemeMode.dark,
+                icon: Icon(Icons.dark_mode_rounded),
+                label: Text('Gelap'),
+              ),
+            ],
+            selected: {state.themeMode},
+            onSelectionChanged: (value) => state.setThemeMode(value.first),
+          );
+        },
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(
-            context,
-            _NewCategoryInput(_controller.text.trim(), _photoPath),
-          ),
-          child: const Text('Tambah'),
-        ),
-      ],
     );
   }
 }

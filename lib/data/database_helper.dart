@@ -20,7 +20,7 @@ class DatabaseHelper {
     final dbPath = p.join(await getDatabasesPath(), 'kastok.db');
     return openDatabase(
       dbPath,
-      version: 3,
+      version: 4,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -28,7 +28,8 @@ class DatabaseHelper {
         await db.execute('''
           CREATE TABLE categories (
             name TEXT PRIMARY KEY,
-            image_path TEXT
+            image_path TEXT,
+            description TEXT
           )
         ''');
         await db.execute('''
@@ -88,6 +89,9 @@ class DatabaseHelper {
         final categoryCols = await db.rawQuery('PRAGMA table_info(categories)');
         if (!categoryCols.any((col) => col['name'] == 'image_path')) {
           await db.execute('ALTER TABLE categories ADD COLUMN image_path TEXT');
+        }
+        if (!categoryCols.any((col) => col['name'] == 'description')) {
+          await db.execute('ALTER TABLE categories ADD COLUMN description TEXT');
         }
 
         final trxCols = await db.rawQuery('PRAGMA table_info(transactions)');
@@ -210,26 +214,23 @@ class DatabaseHelper {
     await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<Map<String, String?>> getCategoryImages() async {
+  /// Mengambil semua kategori beserta path gambar dan deskripsinya.
+  Future<List<Map<String, Object?>>> getCategories() async {
     final db = await database;
-    final rows = await db.query(
-      'categories',
-      columns: ['name', 'image_path'],
-      orderBy: 'name ASC',
-    );
-    return {
-      for (final row in rows)
-        row['name'] as String: row['image_path'] as String?,
-    };
+    return db.query('categories', orderBy: 'name ASC');
   }
 
-  Future<void> addCategory(String name, {String? imagePath}) async {
+  Future<void> addCategory(
+    String name, {
+    String? imagePath,
+    String? description,
+  }) async {
     final db = await database;
-    await db.insert(
-      'categories',
-      {'name': name, 'image_path': imagePath},
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await db.insert('categories', {
+      'name': name,
+      'image_path': imagePath,
+      'description': description,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   Future<void> updateCategoryImage(String name, String? imagePath) async {
@@ -240,6 +241,32 @@ class DatabaseHelper {
       where: 'name = ?',
       whereArgs: [name],
     );
+  }
+
+  /// Mengubah nama, gambar, dan deskripsi kategori; produk ikut dipindah ke nama baru secara atomik.
+  Future<void> updateCategory(
+    String oldName, {
+    required String newName,
+    String? imagePath,
+    String? description,
+  }) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.update(
+        'categories',
+        {'name': newName, 'image_path': imagePath, 'description': description},
+        where: 'name = ?',
+        whereArgs: [oldName],
+      );
+      if (newName != oldName) {
+        await txn.update(
+          'products',
+          {'category': newName},
+          where: 'category = ?',
+          whereArgs: [oldName],
+        );
+      }
+    });
   }
 
   Future<void> deleteCategory(String name) async {

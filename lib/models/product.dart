@@ -18,9 +18,6 @@ enum ProductSort {
   priceDesc,
 }
 
-/// Batas atas slider harga (bernilai ini berarti tanpa batas atas).
-const kMaxPrice = 30000;
-
 String sortLabel(ProductSort sort) => switch (sort) {
   ProductSort.defaultOrder => 'Bawaan',
   ProductSort.stockAsc => 'Stok tersedikit',
@@ -112,34 +109,37 @@ class ProductFilter {
     this.category = 'Semua',
     this.status = StockStatus.all,
     this.minPrice = 0,
-    this.maxPrice = kMaxPrice,
+    this.maxPrice,
     this.sort = ProductSort.defaultOrder,
   });
 
   final String category;
   final StockStatus status;
   final int minPrice;
-  final int maxPrice;
+
+  /// Batas harga atas; `null` berarti tanpa batas atas.
+  final int? maxPrice;
   final ProductSort sort;
 
   bool get isCustom =>
       category != 'Semua' ||
       status != StockStatus.all ||
       minPrice > 0 ||
-      maxPrice < kMaxPrice;
+      maxPrice != null;
 
   ProductFilter copyWith({
     String? category,
     StockStatus? status,
     int? minPrice,
     int? maxPrice,
+    bool clearMaxPrice = false,
     ProductSort? sort,
   }) {
     return ProductFilter(
       category: category ?? this.category,
       status: status ?? this.status,
       minPrice: minPrice ?? this.minPrice,
-      maxPrice: maxPrice ?? this.maxPrice,
+      maxPrice: clearMaxPrice ? null : (maxPrice ?? this.maxPrice),
       sort: sort ?? this.sort,
     );
   }
@@ -151,7 +151,8 @@ class ProductFilter {
       if (q.isNotEmpty && !p.name.toLowerCase().contains(q)) return false;
       if (category != 'Semua' && p.category != category) return false;
       if (p.price < minPrice) return false;
-      if (maxPrice < kMaxPrice && p.price > maxPrice) return false;
+      final max = maxPrice;
+      if (max != null && p.price > max) return false;
 
       return switch (status) {
         StockStatus.all => true,

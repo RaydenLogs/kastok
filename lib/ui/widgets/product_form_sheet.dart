@@ -6,6 +6,7 @@ import '../../core/utils/formatters.dart';
 import '../../models/product.dart';
 import '../../state/app_state.dart';
 import 'app_sheet.dart';
+import 'category_form_dialog.dart';
 import 'image_pick_box.dart';
 import 'pill_chip.dart';
 
@@ -38,12 +39,10 @@ class _ProductFormSheetState extends State<ProductFormSheet> {
   late final _minStockCtrl = TextEditingController(
     text: (widget.product?.minStock ?? 5).toString(),
   );
-  final _newCategoryCtrl = TextEditingController();
 
   late String _category = _initialCategory();
   late String? _imagePath = widget.product?.imagePath;
   String? _categoryError;
-  bool _isAddingCategory = false;
 
   bool get _isEdit => widget.product != null;
 
@@ -60,7 +59,6 @@ class _ProductFormSheetState extends State<ProductFormSheet> {
     _priceCtrl.dispose();
     _stockCtrl.dispose();
     _minStockCtrl.dispose();
-    _newCategoryCtrl.dispose();
     super.dispose();
   }
 
@@ -137,28 +135,13 @@ class _ProductFormSheetState extends State<ProductFormSheet> {
     }
   }
 
+  /// Membuka pop up form kategori; kategori yang baru dibuat langsung dipilih.
   Future<void> _addCategory() async {
-    if (_isAddingCategory) return;
-    final name = _newCategoryCtrl.text.trim();
-    if (name.isEmpty) {
-      setState(() => _categoryError = 'Nama kategori baru wajib diisi');
-      return;
-    }
-
+    final created = await showCategoryFormDialog(context);
+    if (created == null || !mounted) return;
     setState(() {
-      _isAddingCategory = true;
+      _category = created;
       _categoryError = null;
-    });
-
-    final normalized = await AppState.instance.addCategory(name);
-    if (!mounted) return;
-
-    setState(() {
-      _isAddingCategory = false;
-      if (normalized != null) {
-        _newCategoryCtrl.clear();
-        _category = normalized;
-      }
     });
   }
 
@@ -233,28 +216,10 @@ class _ProductFormSheetState extends State<ProductFormSheet> {
               style: TextStyle(fontSize: 13, color: AppColors.mutedOn(context)),
             ),
             const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _newCategoryCtrl,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _addCategory(),
-                    decoration: const InputDecoration(
-                      hintText: 'Kategori baru',
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _isAddingCategory ? null : _addCategory,
-                  icon: const Icon(Icons.add_rounded),
-                  tooltip: 'Tambah kategori',
-                ),
-              ],
+            OutlinedButton.icon(
+              onPressed: _addCategory,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Tambah Kategori'),
             ),
             if (_categoryError != null) ...[
               const SizedBox(height: 6),
@@ -268,6 +233,11 @@ class _ProductFormSheetState extends State<ProductFormSheet> {
               ),
             ],
             const SizedBox(height: 8),
+            if (AppState.instance.categories.isEmpty)
+              Text(
+                'Belum ada kategori',
+                style: TextStyle(color: AppColors.mutedOn(context)),
+              ),
             Wrap(
               spacing: 8,
               runSpacing: 8,

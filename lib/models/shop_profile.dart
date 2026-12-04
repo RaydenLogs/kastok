@@ -24,6 +24,7 @@ class ShopProfile {
   ShopProfile copyWith({
     String? name,
     String? shop,
+    String? role,
     String? address,
     String? photoPath,
     bool clearPhoto = false,
@@ -31,7 +32,7 @@ class ShopProfile {
     return ShopProfile(
       name: name ?? this.name,
       shop: shop ?? this.shop,
-      role: role,
+      role: role ?? this.role,
       address: address ?? this.address,
       photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
     );

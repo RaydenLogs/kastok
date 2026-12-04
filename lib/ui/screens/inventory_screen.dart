@@ -31,6 +31,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   final _searchController = TextEditingController();
   ProductFilter _filter = const ProductFilter(sort: ProductSort.stockAsc);
   String _query = '';
+  bool _fabOpen = false; // Status speed dial FAB
 
   AppState get _state => AppState.instance;
 
@@ -38,11 +39,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
   void initState() {
     super.initState();
     _state.addListener(_onAppStateChanged);
+    tabIndex.addListener(_closeFab);
   }
 
   @override
   void dispose() {
     _state.removeListener(_onAppStateChanged);
+    tabIndex.removeListener(_closeFab);
     _searchController.dispose();
     super.dispose();
   }
@@ -53,6 +56,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
         !_state.categories.contains(_filter.category)) {
       setState(() => _filter = _filter.copyWith(category: 'Semua'));
     }
+  }
+
+  void _closeFab() {
+    if (_fabOpen && mounted) setState(() => _fabOpen = false);
+  }
+
+  /// Menutup menu FAB lalu menjalankan aksinya.
+  void _fabAction(VoidCallback action) {
+    _closeFab();
+    action();
   }
 
   Future<void> _openFilter() async {
@@ -70,38 +83,22 @@ class _InventoryScreenState extends State<InventoryScreen> {
       builder: (context, _) {
         final items = _filter.apply(_state.products, query: _query);
 
-        return Scaffold(
+        return PopScope(
+          canPop: !_fabOpen, // Tombol back menutup menu FAB dulu
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _closeFab();
+          },
+          child: Scaffold(
           backgroundColor: Colors.transparent,
-          floatingActionButton: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              FloatingActionButton.extended(
-                heroTag: 'fab-reduce',
-                onPressed: () => openAdjustStock(StockMode.reduce),
-                backgroundColor: AppColors.yolk,
-                foregroundColor: AppColors.text,
-                icon: const Icon(Icons.remove_rounded),
-                label: const Text(
-                  'Kurangi Stok',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-              const SizedBox(height: 12),
-              FloatingActionButton.extended(
-                heroTag: 'fab-add',
-                onPressed: openAddChooser,
-                backgroundColor: AppColors.orange,
-                foregroundColor: Colors.white,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text(
-                  'Tambah Produk',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
+          floatingActionButton: _SpeedDialFab(
+            open: _fabOpen,
+            onToggle: () => setState(() => _fabOpen = !_fabOpen),
+            onAdd: () => _fabAction(openAddChooser),
+            onReduce: () => _fabAction(() => openAdjustStock(StockMode.reduce)),
           ),
-          body: CustomScrollView(
+          body: Stack(
+            children: [
+              CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
                 child: AppHeader(
@@ -168,8 +165,150 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 ),
             ],
           ),
+              // Latar redup; ketuk di luar menu untuk menutup
+              if (_fabOpen)
+                Positioned.fill(
+                  child: GestureDetector(
+                    onTap: _closeFab,
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.28),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          ),
         );
       },
+    );
+  }
+}
+
+/// FAB tunggal tanpa teks; saat dibuka berubah jadi silang dan menampilkan dua aksi bulat di atasnya.
+class _SpeedDialFab extends StatelessWidget {
+  const _SpeedDialFab({
+    required this.open,
+    required this.onToggle,
+    required this.onAdd,
+    required this.onReduce,
+  });
+
+  final bool open;
+  final VoidCallback onToggle;
+  final VoidCallback onAdd;
+  final VoidCallback onReduce;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          alignment: Alignment.bottomRight,
+          child: open
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _MiniAction(
+                      label: 'Menambah produk',
+                      icon: Icons.add_rounded,
+                      background: AppColors.orange,
+                      foreground: Colors.white,
+                      onTap: onAdd,
+                    ),
+                    const SizedBox(height: 14),
+                    _MiniAction(
+                      label: 'Kurangi stok',
+                      icon: Icons.remove_rounded,
+                      background: AppColors.yolk,
+                      foreground: AppColors.text,
+                      onTap: onReduce,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                )
+              : const SizedBox.shrink(),
+        ),
+        FloatingActionButton(
+          heroTag: null,
+          onPressed: onToggle,
+          backgroundColor: AppColors.orange,
+          foregroundColor: Colors.white,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            transitionBuilder: (child, animation) => RotationTransition(
+              turns: Tween<double>(begin: 0.75, end: 1).animate(animation),
+              child: FadeTransition(opacity: animation, child: child),
+            ),
+            child: Icon(
+              open ? Icons.close_rounded : Icons.add_rounded,
+              key: ValueKey(open),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Tombol aksi bulat kecil dengan keterangan di sebelah kirinya.
+class _MiniAction extends StatelessWidget {
+  const _MiniAction({
+    required this.label,
+    required this.icon,
+    required this.background,
+    required this.foreground,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color background;
+  final Color foreground;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          color: AppColors.surfaceOn(context),
+          elevation: 3,
+          shadowColor: Colors.black38,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textOn(context),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        // Margin kanan 8 agar tombol kecil (40) sejajar tengah dengan FAB utama (56)
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: FloatingActionButton.small(
+            heroTag: null,
+            onPressed: onTap,
+            backgroundColor: background,
+            foregroundColor: foreground,
+            child: Icon(icon),
+          ),
+        ),
+      ],
     );
   }
 }

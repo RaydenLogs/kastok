@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/utils/formatters.dart';
 import '../data/database_helper.dart';
 import '../models/expense.dart';
 import '../models/product.dart';
@@ -19,6 +20,7 @@ class AppState extends ChangeNotifier {
   final List<Expense> expenses = [];
   final List<String> categories = [];
   final Map<String, String?> categoryImages = {};
+  final Map<String, String?> categoryDescriptions = {};
 
   ThemeMode themeMode = ThemeMode.light;
   ShopProfile profile = ShopProfile.defaultProfile;
@@ -85,13 +87,16 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _loadCategories(DatabaseHelper db) async {
-    final map = await db.getCategoryImages();
-    categoryImages
-      ..clear()
-      ..addAll(map);
-    categories
-      ..clear()
-      ..addAll(map.keys);
+    final rows = await db.getCategories();
+    categoryImages.clear();
+    categoryDescriptions.clear();
+    categories.clear();
+    for (final row in rows) {
+      final name = row['name'] as String;
+      categories.add(name);
+      categoryImages[name] = row['image_path'] as String?;
+      categoryDescriptions[name] = row['description'] as String?;
+    }
     categories.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
   }
 
@@ -119,6 +124,7 @@ class AppState extends ChangeNotifier {
       if (!categories.any((c) => c.toLowerCase() == cat.toLowerCase())) {
         categories.add(cat);
         categoryImages.putIfAbsent(cat, () => null);
+        categoryDescriptions.putIfAbsent(cat, () => null);
         await db.addCategory(cat);
         added = true;
       }
@@ -317,7 +323,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String?> addCategory(String name, {String? imagePath}) async {
+  /// Jumlah produk yang terdaftar pada kategori tertentu.
+  int productCountOf(String category) =>
+      products.where((p) => p.category == category).length;
+
+  Future<String?> addCategory(
+    String name, {
+    String? imagePath,
+    String? description,
+  }) async {
     if (_categoryOpRunning) return null;
     _categoryOpRunning = true;
 
@@ -339,12 +353,16 @@ class AppState extends ChangeNotifier {
         }
       }
 
+      final desc = description?.trim();
+      final cleanDesc = (desc == null || desc.isEmpty) ? null : desc;
       await DatabaseHelper.instance.addCategory(
         normalized,
         imagePath: imagePath,
+        description: cleanDesc,
       );
       categories.add(normalized);
       categoryImages[normalized] = imagePath;
+      categoryDescriptions[normalized] = cleanDesc;
       categories.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
       notifyListeners();
       return normalized;
@@ -361,11 +379,91 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> deleteCategory(String name) async {
+  /// Mengubah data kategori. Mengembalikan pesan galat, atau `null` jika berhasil.
+  Future<String?> updateCategory(
+    String oldName, {
+    required String newName,
+    String? imagePath,
+    String? description,
+  }) async {
+    final name = newName.trim();
+    if (name.isEmpty) return 'Nama kategori wajib diisi';
+    final taken = categories.any(
+      (c) => c != oldName && c.toLowerCase() == name.toLowerCase(),
+    );
+    if (taken) return 'Nama kategori sudah dipakai';
+
+    final desc = description?.trim();
+    final cleanDesc = (desc == null || desc.isEmpty) ? null : desc;
+    final path = (imagePath == null || imagePath.trim().isEmpty)
+        ? null
+        : imagePath;
+
+    final oldImage = categoryImages[oldName];
+    final oldDesc = categoryDescriptions[oldName];
+
+    // Ubah di memori lebih dulu agar simpan produk berikutnya sudah memakai nama baru,
+    // lalu tulis ke DB lewat antrean yang sama supaya urutannya terjaga.
+    _applyCategoryRename(oldName, name, path, cleanDesc);
+    notifyListeners();
+
+    Object? failure;
+    await _enqueueWrite(() async {
+      try {
+        await DatabaseHelper.instance.updateCategory(
+          oldName,
+          newName: name,
+          imagePath: path,
+          description: cleanDesc,
+        );
+      } catch (e) {
+        failure = e;
+      }
+    });
+
+    if (failure != null) {
+      _applyCategoryRename(name, oldName, oldImage, oldDesc); // Batalkan
+      notifyListeners();
+      return 'Gagal menyimpan kategori';
+    }
+    return null;
+  }
+
+  void _applyCategoryRename(
+    String from,
+    String to,
+    String? image,
+    String? description,
+  ) {
+    final index = categories.indexOf(from);
+    if (index != -1) categories[index] = to;
+    categoryImages.remove(from);
+    categoryDescriptions.remove(from);
+    categoryImages[to] = image;
+    categoryDescriptions[to] = description;
+    categories.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+    if (from != to) {
+      for (var i = 0; i < products.length; i++) {
+        if (products[i].category == from) {
+          products[i] = products[i].copyWith(
+            category: to,
+            icon: categoryIcon(to),
+          );
+        }
+      }
+    }
+  }
+
+  /// Menghapus kategori hanya jika tidak punya produk. Mengembalikan `false` jika diblokir.
+  Future<bool> deleteCategory(String name) async {
+    if (productCountOf(name) > 0) return false;
     categories.remove(name);
     categoryImages.remove(name);
+    categoryDescriptions.remove(name);
     await DatabaseHelper.instance.deleteCategory(name);
     notifyListeners();
+    return true;
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
@@ -387,6 +485,7 @@ class AppState extends ChangeNotifier {
     expenses.clear();
     categories.clear();
     categoryImages.clear();
+    categoryDescriptions.clear();
     themeMode = ThemeMode.light;
     profile = ShopProfile.defaultProfile;
     _nextTrxId = 1;

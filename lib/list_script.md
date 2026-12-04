@@ -19,12 +19,16 @@ lib/
     │   ├── app_navigator.dart        # Helper global (tabIndex, drawer, snackbar, dialog, bottom sheet)
     │   └── main_navigation.dart      # Kerangka utama (Scaffold + Drawer + NavigationBar)
     ├── screens/
+    │   ├── category_detail_screen.dart # Halaman detail kategori (edit nama/foto/deskripsi, daftar produk)
     │   ├── cashier_screen.dart       # Halaman Kasir (katalog, keranjang, checkout)
     │   ├── inventory_screen.dart     # Halaman Stok (ringkasan kategori, daftar stok, restock +10)
     │   └── report_screen.dart        # Halaman Laporan (grafik omset, terlaris, stok menipis, pengeluaran)
     └── widgets/
         ├── app_header.dart           # Header gradien bergelombang & ProfileAvatar
         ├── app_sheet.dart            # Kerangka bottom sheet aman dari keyboard
+        ├── category_form_dialog.dart # Pop up form kategori baru
+        ├── category_sheet.dart       # Daftar kategori & CategoryAvatar
+        ├── menu_row.dart             # Baris menu seragam (profil & pengaturan)
         ├── app_sidebar.dart          # Drawer navigasi & aksi cepat
         ├── checkout_sheet.dart       # Bottom sheet keranjang & pembayaran
         ├── expense_sheet.dart        # Bottom sheet catat pengeluaran

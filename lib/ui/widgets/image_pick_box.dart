@@ -92,9 +92,14 @@ class ImagePickBox extends StatelessWidget {
           color: AppColors.orange,
         ),
         const SizedBox(height: 6),
-        Text(
-          label,
-          style: TextStyle(color: AppColors.mutedOn(context), fontSize: 13),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: TextStyle(color: AppColors.mutedOn(context), fontSize: 12.5),
+          ),
         ),
       ],
     );
