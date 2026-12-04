@@ -43,10 +43,9 @@
 
 ## 📥 Download
 
-| | |
 | **Version** | **Link** |
 |---|---|
-| Kastok v0.1.3-alpha.1 (Latest) | [Download APK](https://github.com/RaydenLogs/kastok/releases/download/v0.1.3-alpha.1/Kastok.apk)|
+| ![Version](https://img.shields.io/github/v/release/RaydenLogs/kastok?include_prereleases&label=Kastok) | [Download APK](https://github.com/RaydenLogs/kastok/releases/latest) |
 
 ---
 
