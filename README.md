@@ -41,6 +41,14 @@
 
 ---
 
+## 📥 Download Demo
+
+| Versi | Tautan |
+|---|---|
+| Demo (APK) | [Mediafire: kastok_demo.apk](https://www.mediafire.com/file/dbfz3z02icbtxlt/kastok_demo.apk/file) |
+
+---
+
 ## 🚧 Status & Batasan Versi Demo
 
 Versi saat ini adalah **prototype/demo (`0.1.0`)**. Developer dan tester perlu tahu hal berikut agar tidak melaporkannya sebagai bug.
@@ -376,14 +384,6 @@ flutter build apk --release
 ```
 
 Hasilnya ada di `build/app/outputs/flutter-apk/app-release.apk`. Naikkan build number (`+N`) di `pubspec.yaml` sebelum setiap build baru.
-
----
-
-## 📥 Download Demo
-
-| Versi | Tautan |
-|---|---|
-| Demo (APK) | [Mediafire: kastok_demo.apk](https://www.mediafire.com/file/dbfz3z02icbtxlt/kastok_demo.apk/file) |
 
 ---
 
