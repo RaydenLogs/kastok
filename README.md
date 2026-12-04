@@ -17,14 +17,14 @@
 ## 📑 Daftar Isi
 
 1. [Tentang Aplikasi](#-tentang-aplikasi)
-2. [Status & Batasan Versi Demo](#-status--batasan-versi-demo)
-3. [Ringkasan Fitur](#-ringkasan-fitur)
-4. [Peta Navigasi](#-peta-navigasi)
-5. [Panduan Penggunaan](#-panduan-penggunaan)
-6. [Untuk Developer](#-untuk-developer)
-7. [Untuk Tester](#-untuk-tester)
-8. [Menjalankan Aplikasi](#-menjalankan-aplikasi)
-9. [Download Demo](#-download-demo)
+2. [Download Demo](#-download-demo)
+3. [Status & Batasan Versi Demo](#-status--batasan-versi-demo)
+4. [Ringkasan Fitur](#-ringkasan-fitur)
+5. [Peta Navigasi](#-peta-navigasi)
+6. [Panduan Penggunaan](#-panduan-penggunaan)
+7. [Untuk Developer](#-untuk-developer)
+8. [Untuk Tester](#-untuk-tester)
+9. [Menjalankan Aplikasi](#-menjalankan-aplikasi)
 10. [Penyimpanan Data & Lisensi](#-penyimpanan-data--lisensi)
 
 ---
@@ -51,7 +51,7 @@
 
 ## 🚧 Status & Batasan Versi Demo
 
-Versi saat ini adalah **prototype/demo (`0.1.0`)**. Developer dan tester perlu tahu hal berikut agar tidak melaporkannya sebagai bug.
+Versi saat ini adalah **prototype/demo (`0.1.3`)**. Developer dan tester perlu tahu hal berikut agar tidak melaporkannya sebagai bug.
 
 | Area | Kondisi saat ini |
 |---|---|
