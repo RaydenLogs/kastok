@@ -164,7 +164,9 @@ class _CashierScreenState extends State<CashierScreen> {
           setState(_cart.clear);
           final matches = _state.transactions.where((item) => item.id == trxId);
           final trx = matches.isEmpty ? null : matches.first;
-          showSnack(trx != null ? '${trx.code} berhasil' : 'Transaksi berhasil');
+          showSnack(
+            trx != null ? '${trx.code} berhasil' : 'Transaksi berhasil',
+          );
         },
       ),
     );
@@ -317,9 +319,7 @@ class _EditQtyDialog extends StatefulWidget {
 }
 
 class _EditQtyDialogState extends State<_EditQtyDialog> {
-  late final _controller = TextEditingController(
-    text: '${widget.initialQty}',
-  );
+  late final _controller = TextEditingController(text: '${widget.initialQty}');
 
   @override
   void dispose() {
@@ -339,7 +339,9 @@ class _EditQtyDialogState extends State<_EditQtyDialog> {
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(6),
         ],
-        decoration: InputDecoration(labelText: 'Jumlah (maks ${widget.maxStock})'),
+        decoration: InputDecoration(
+          labelText: 'Jumlah (maks ${widget.maxStock})',
+        ),
       ),
       actions: [
         TextButton(
@@ -451,7 +453,10 @@ class _WelcomeCard extends StatelessWidget {
                     children: [
                       const Text(
                         'Omset hari ini',
-                        style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.muted,
+                        ),
                       ),
                       FittedBox(
                         fit: BoxFit.scaleDown,

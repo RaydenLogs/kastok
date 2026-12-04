@@ -50,14 +50,19 @@ class _ReportScreenState extends State<ReportScreen> {
       listenable: _state,
       builder: (context, _) {
         final series = _state.omsetSeries(_range);
-        final bestSellers = _state.bestSellers(category: _category).take(5).toList();
-        final lowStock = _state.products
-            .where(
-              (p) =>
-                  p.isLow && (_category == 'Semua' || p.category == _category),
-            )
-            .toList()
-          ..sort((a, b) => a.stock.compareTo(b.stock));
+        final bestSellers = _state
+            .bestSellers(category: _category)
+            .take(5)
+            .toList();
+        final lowStock =
+            _state.products
+                .where(
+                  (p) =>
+                      p.isLow &&
+                      (_category == 'Semua' || p.category == _category),
+                )
+                .toList()
+              ..sort((a, b) => a.stock.compareTo(b.stock));
         final recentExpenses = _state.expenses.take(4).toList();
         final recentTransactions = _state.transactions.take(5).toList();
 
@@ -106,7 +111,10 @@ class _ReportScreenState extends State<ReportScreen> {
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          for (final cat in ['Semua', ..._state.categories]) ...[
+                          for (final cat in [
+                            'Semua',
+                            ..._state.categories,
+                          ]) ...[
                             PillChip(
                               label: cat,
                               selected: _category == cat,

@@ -292,9 +292,7 @@ class _StockAdjustSheetState extends State<StockAdjustSheet> {
                                     ),
                                   ),
                                   Text(
-                                    item.isOut
-                                        ? 'Habis'
-                                        : 'Stok ${item.stock}',
+                                    item.isOut ? 'Habis' : 'Stok ${item.stock}',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w600,
                                       color: item.isLow

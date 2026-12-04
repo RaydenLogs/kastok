@@ -4,7 +4,7 @@
 
 **Aplikasi kasir sederhana berbasis Flutter untuk usaha kecil dan menengah**
 
-![Versi](https://img.shields.io/badge/versi-0.1.0%20(demo)-orange)
+![Versi](https://img.shields.io/badge/versi-0.1.3%20(demo)-orange)
 ![Status](https://img.shields.io/badge/status-prototype-yellow)
 ![Flutter](https://img.shields.io/badge/Flutter-Dart%203-02569B?logo=flutter&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)

@@ -20,11 +20,7 @@ class MainNavigation extends StatelessWidget {
         // IndexedStack menjaga posisi scroll dan state keranjang tiap tab.
         body: IndexedStack(
           index: index,
-          children: const [
-            CashierScreen(),
-            InventoryScreen(),
-            ReportScreen(),
-          ],
+          children: const [CashierScreen(), InventoryScreen(), ReportScreen()],
         ),
         bottomNavigationBar: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),

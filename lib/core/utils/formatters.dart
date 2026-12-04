@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 /// Mengubah angka ke format Rupiah, contoh: 15000 -> Rp15.000, -5000 -> -Rp5.000.
 String rupiah(int value) {
   final digits = value.abs().toString().replaceAllMapped(
-        RegExp(r'\B(?=(\d{3})+(?!\d))'),
-        (_) => '.',
-      );
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => '.',
+  );
   return '${value < 0 ? '-' : ''}Rp$digits';
 }
 

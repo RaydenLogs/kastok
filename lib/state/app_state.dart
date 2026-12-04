@@ -540,7 +540,9 @@ class AppState extends ChangeNotifier {
       final revCmp = b.revenue.compareTo(a.revenue);
       return revCmp != 0
           ? revCmp
-          : a.product.name.toLowerCase().compareTo(b.product.name.toLowerCase());
+          : a.product.name.toLowerCase().compareTo(
+              b.product.name.toLowerCase(),
+            );
     });
     return result;
   }
@@ -557,10 +559,14 @@ class AppState extends ChangeNotifier {
           if (minutesAgo < 0 || minutesAgo >= 60) continue;
           values[5 - (minutesAgo ~/ 10)] += t.total;
         }
-        return ChartSeries(
-          const ['-50m', '-40m', '-30m', '-20m', '-10m', 'Kini'],
-          values,
-        );
+        return ChartSeries(const [
+          '-50m',
+          '-40m',
+          '-30m',
+          '-20m',
+          '-10m',
+          'Kini',
+        ], values);
 
       case OmsetRange.day:
         final values = List.filled(8, 0);
@@ -568,10 +574,16 @@ class AppState extends ChangeNotifier {
           final bucket = math.min(7, math.max(0, (t.time.hour - 6) ~/ 2));
           values[bucket] += t.total;
         }
-        return ChartSeries(
-          const ['06', '08', '10', '12', '14', '16', '18', '20'],
-          values,
-        );
+        return ChartSeries(const [
+          '06',
+          '08',
+          '10',
+          '12',
+          '14',
+          '16',
+          '18',
+          '20',
+        ], values);
 
       case OmsetRange.week:
         const dayNames = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -607,8 +619,18 @@ class AppState extends ChangeNotifier {
 
       case OmsetRange.year:
         const monthNames = [
-          'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-          'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'Mei',
+          'Jun',
+          'Jul',
+          'Agu',
+          'Sep',
+          'Okt',
+          'Nov',
+          'Des',
         ];
         final labels = <String>[];
         final values = List.filled(12, 0);

@@ -7,11 +7,7 @@ import '../../core/utils/formatters.dart';
 
 /// Diagram batang omset; batang dengan nilai tertinggi disorot dengan warna gradien + angka.
 class OmsetBarChart extends StatelessWidget {
-  const OmsetBarChart({
-    super.key,
-    required this.labels,
-    required this.values,
-  });
+  const OmsetBarChart({super.key, required this.labels, required this.values});
 
   final List<String> labels;
   final List<int> values;

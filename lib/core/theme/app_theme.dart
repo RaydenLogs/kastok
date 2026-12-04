@@ -38,8 +38,7 @@ class AppColors {
   static bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
 
-  static Color textOn(BuildContext context) =>
-      isDark(context) ? yolk : text;
+  static Color textOn(BuildContext context) => isDark(context) ? yolk : text;
 
   static Color mutedOn(BuildContext context) =>
       isDark(context) ? darkMuted : muted;
@@ -73,17 +72,14 @@ class AppTheme {
       focusedBorder: roundedBorder(
         const BorderSide(color: AppColors.orange, width: 1.5),
       ),
-      errorBorder: roundedBorder(
-        const BorderSide(color: AppColors.danger),
-      ),
+      errorBorder: roundedBorder(const BorderSide(color: AppColors.danger)),
       focusedErrorBorder: roundedBorder(
         const BorderSide(color: AppColors.danger, width: 1.5),
       ),
     );
   }
 
-  static final FilledButtonThemeData _filledButtonTheme =
-      FilledButtonThemeData(
+  static final FilledButtonThemeData _filledButtonTheme = FilledButtonThemeData(
     style: ButtonStyle(
       backgroundColor: const WidgetStatePropertyAll(AppColors.orange),
       foregroundColor: const WidgetStatePropertyAll(Colors.white),
@@ -160,10 +156,8 @@ class AppTheme {
         ),
       ),
       snackBarTheme: _snackBarTheme(),
-      textTheme: ThemeData.light(useMaterial3: true).textTheme.apply(
-            bodyColor: AppColors.text,
-            displayColor: AppColors.text,
-          ),
+      textTheme: ThemeData.light(useMaterial3: true).textTheme
+          .apply(bodyColor: AppColors.text, displayColor: AppColors.text),
     );
   }
 

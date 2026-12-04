@@ -58,7 +58,10 @@ class AppHeader extends StatelessWidget {
                           child: const SizedBox(
                             width: 44,
                             height: 44,
-                            child: Icon(Icons.menu_rounded, color: Colors.white),
+                            child: Icon(
+                              Icons.menu_rounded,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
@@ -91,13 +94,13 @@ class AppHeader extends StatelessWidget {
                         ),
                       ),
                       if (showAvatar)
-                        const ProfileAvatar(radius: 22, onTap: openProfileSheet),
+                        const ProfileAvatar(
+                          radius: 22,
+                          onTap: openProfileSheet,
+                        ),
                     ],
                   ),
-                  if (child != null) ...[
-                    const SizedBox(height: 18),
-                    child!,
-                  ],
+                  if (child != null) ...[const SizedBox(height: 18), child!],
                 ],
               ),
             ),

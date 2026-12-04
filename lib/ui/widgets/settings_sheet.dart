@@ -97,19 +97,15 @@ class SettingsSheet extends StatelessWidget {
                 icon: Icons.palette_rounded,
                 label: 'Tema',
                 value: state.themeMode == ThemeMode.dark ? 'Gelap' : 'Terang',
-                onTap: () => showAppSheet<void>(
-                  context,
-                  (_) => const _ThemeSheet(),
-                ),
+                onTap: () =>
+                    showAppSheet<void>(context, (_) => const _ThemeSheet()),
               ),
               MenuRow(
                 icon: Icons.category_rounded,
                 label: 'Kategori Produk',
                 value: '${state.categories.length}',
-                onTap: () => showAppSheet<void>(
-                  context,
-                  (_) => const CategorySheet(),
-                ),
+                onTap: () =>
+                    showAppSheet<void>(context, (_) => const CategorySheet()),
               ),
               MenuRow(
                 icon: Icons.help_outline_rounded,
