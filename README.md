@@ -17,14 +17,14 @@
 ## 📑 Daftar Isi
 
 1. [Tentang Aplikasi](#-tentang-aplikasi)
-2. [Status & Batasan Versi Demo](#-status--batasan-versi-demo)
-3. [Ringkasan Fitur](#-ringkasan-fitur)
-4. [Peta Navigasi](#-peta-navigasi)
-5. [Panduan Penggunaan](#-panduan-penggunaan)
-6. [Untuk Developer](#-untuk-developer)
-7. [Untuk Tester](#-untuk-tester)
-8. [Menjalankan Aplikasi](#-menjalankan-aplikasi)
-9. [Download Demo](#-download-demo)
+2. [Download_Links](#-download)
+3. [Status & Batasan Versi Demo](#-status--batasan-versi-demo)
+4. [Ringkasan Fitur](#-ringkasan-fitur)
+5. [Peta Navigasi](#-peta-navigasi)
+6. [Panduan Penggunaan](#-panduan-penggunaan)
+7. [Untuk Developer](#-untuk-developer)
+8. [Untuk Tester](#-untuk-tester)
+9. [Menjalankan Aplikasi](#-menjalankan-aplikasi)
 10. [Penyimpanan Data & Lisensi](#-penyimpanan-data--lisensi)
 
 ---
@@ -38,6 +38,15 @@
 | **Sasaran pengguna** | Pemilik warung, toko kelontong, minimarket, penjual makanan/minuman/snack, dan UMKM yang butuh kasir + stok sederhana |
 | **Masalah yang diselesaikan** | Pencatatan kasir dan stok manual yang rawan salah; stok habis tanpa terpantau; omset dan pengeluaran tidak terekam |
 | **Mode kerja** | Offline penuh, satu perangkat, satu toko |
+
+---
+
+## 📥 Download
+
+| Versi | Tautan |
+|---|---|
+| Direct | [Download Here](https://github.com/RaydenLogs/kastok/releases/download/v0.2.0-alpha.2/Kastok_v0.2.0-alpha.2.apk) |
+| Demo (APK) | [Mediafire: kastok_demo.apk](https://www.mediafire.com/file/dbfz3z02icbtxlt/kastok_demo.apk/file) |
 
 ---
 
@@ -498,14 +507,6 @@ flutter build apk --release
 ```
 
 Hasilnya ada di `build/app/outputs/flutter-apk/app-release.apk`. Naikkan build number (`+N`) di `pubspec.yaml` sebelum setiap build baru.
-
----
-
-## 📥 Download Demo
-
-| Versi | Tautan |
-|---|---|
-| Demo (APK) | [Mediafire: kastok_demo.apk](https://www.mediafire.com/file/dbfz3z02icbtxlt/kastok_demo.apk/file) |
 
 ---
 
