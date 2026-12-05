@@ -17,7 +17,7 @@
 ## 📑 Daftar Isi
 
 1. [Tentang Aplikasi](#-tentang-aplikasi)
-2. [Download_Links](#-download)
+2. [Download Links](#-download)
 3. [Status & Batasan Versi Demo](#-status--batasan-versi-demo)
 4. [Ringkasan Fitur](#-ringkasan-fitur)
 5. [Peta Navigasi](#-peta-navigasi)
@@ -46,7 +46,7 @@
 | Versi | Tautan |
 |---|---|
 | Direct | [Download Here](https://github.com/RaydenLogs/kastok/releases/download/v0.2.0-alpha.2/Kastok_v0.2.0-alpha.2.apk) |
-| Demo (APK) | [Mediafire: kastok_demo.apk](https://www.mediafire.com/file/dbfz3z02icbtxlt/kastok_demo.apk/file) |
+| MediaFire | [Visit Link](https://www.mediafire.com/file/dbfz3z02icbtxlt/kastok_demo.apk/file) |
 
 ---
 
