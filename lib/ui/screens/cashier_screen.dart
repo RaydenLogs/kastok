@@ -164,9 +164,7 @@ class _CashierScreenState extends State<CashierScreen> {
           setState(_cart.clear);
           final matches = _state.transactions.where((item) => item.id == trxId);
           final trx = matches.isEmpty ? null : matches.first;
-          showSnack(
-            trx != null ? '${trx.code} berhasil' : 'Transaksi berhasil',
-          );
+          showSnack(trx != null ? '${trx.code} berhasil' : 'Transaksi berhasil');
         },
       ),
     );
@@ -319,7 +317,9 @@ class _EditQtyDialog extends StatefulWidget {
 }
 
 class _EditQtyDialogState extends State<_EditQtyDialog> {
-  late final _controller = TextEditingController(text: '${widget.initialQty}');
+  late final _controller = TextEditingController(
+    text: '${widget.initialQty}',
+  );
 
   @override
   void dispose() {
@@ -339,9 +339,7 @@ class _EditQtyDialogState extends State<_EditQtyDialog> {
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(6),
         ],
-        decoration: InputDecoration(
-          labelText: 'Jumlah (maks ${widget.maxStock})',
-        ),
+        decoration: InputDecoration(labelText: 'Jumlah (maks ${widget.maxStock})'),
       ),
       actions: [
         TextButton(
@@ -388,9 +386,9 @@ class _WelcomeCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceOn(context),
         borderRadius: BorderRadius.circular(28),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x33B8480A),
+            color: AppColors.orangeDeep.withValues(alpha: 0.2),
             blurRadius: 18,
             offset: Offset(0, 8),
           ),
@@ -451,19 +449,16 @@ class _WelcomeCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Omset hari ini',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.muted,
-                        ),
+                        style: TextStyle(fontSize: 12.5, color: AppColors.muted),
                       ),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
                           rupiah(todayOmset),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
                             color: AppColors.orangeDeep,
@@ -478,13 +473,13 @@ class _WelcomeCard extends StatelessWidget {
                   children: [
                     Text(
                       '$todayTrxCount',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: AppColors.text,
                       ),
                     ),
-                    const Text(
+                    Text(
                       'transaksi',
                       style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
@@ -497,7 +492,7 @@ class _WelcomeCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 Icons.location_on_rounded,
                 size: 18,
                 color: AppColors.orange,
@@ -569,7 +564,7 @@ class _CategoryRow extends StatelessWidget {
                                 Icons.filter_list,
                                 size: 28,
                                 color: selected == name
-                                    ? Colors.white
+                                    ? AppColors.onAccent
                                     : AppColors.orange,
                               )
                             : SafeFileImage(
@@ -578,7 +573,7 @@ class _CategoryRow extends StatelessWidget {
                                   categoryIcon(name),
                                   size: 28,
                                   color: selected == name
-                                      ? Colors.white
+                                      ? AppColors.onAccent
                                       : AppColors.orange,
                                 ),
                               ),
@@ -673,13 +668,13 @@ class _CheckoutBar extends StatelessWidget {
               Container(
                 width: 48,
                 height: 48,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: AppColors.accentGradient,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.shopping_bag_rounded,
-                  color: Colors.white,
+                  color: AppColors.onAccent,
                 ),
               ),
             ],

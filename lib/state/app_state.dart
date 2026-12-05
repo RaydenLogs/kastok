@@ -3,8 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/theme/accent_options.dart';
+import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../data/database_helper.dart';
+import 'security_state.dart';
 import '../models/expense.dart';
 import '../models/product.dart';
 import '../models/shop_profile.dart';
@@ -23,6 +26,10 @@ class AppState extends ChangeNotifier {
   final Map<String, String?> categoryDescriptions = {};
 
   ThemeMode themeMode = ThemeMode.light;
+
+  /// Warna aplikasi: id pilihan ([kAccentOptions]) atau [kCustomAccentId], plus warna kustom.
+  String accentId = kDefaultAccentId;
+  Color customAccent = kDefaultAccentColor;
   ShopProfile profile = ShopProfile.defaultProfile;
 
   int _nextTrxId = 1;
@@ -75,6 +82,14 @@ class AppState extends ChangeNotifier {
     themeMode = prefs.getString('theme_mode') == 'dark'
         ? ThemeMode.dark
         : ThemeMode.light;
+
+    accentId = prefs.getString('accent_id') ?? kDefaultAccentId;
+    final savedCustom = prefs.getInt('accent_custom');
+    if (savedCustom != null) customAccent = Color(savedCustom);
+    if (accentId != kCustomAccentId && accentOptionById(accentId) == null) {
+      accentId = kDefaultAccentId; // Id tidak dikenal
+    }
+    _applyPalette();
 
     await _loadCategories(db);
     await _loadProfile(db);
@@ -466,14 +481,64 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// Warna aksen yang sedang dipilih.
+  Color get accentColor => accentId == kCustomAccentId
+      ? customAccent
+      : (accentOptionById(accentId)?.color ?? kDefaultAccentColor);
+
+  /// Nama pilihan warna untuk ditampilkan di menu.
+  String get accentLabel => accentId == kCustomAccentId
+      ? 'Kustom'
+      : (accentOptionById(accentId)?.label ?? 'Oranye');
+
+  void _applyPalette() {
+    AppColors.apply(accentColor, isDark: themeMode == ThemeMode.dark);
+  }
+
+  /// Membangun ulang seluruh pohon widget tanpa menghilangkan state (keranjang, scroll, dll.).
+  void _repaintApp() {
+    void visit(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(visit);
+    }
+
+    WidgetsBinding.instance.rootElement?.visitChildren(visit);
+  }
+
+  /// Mengganti warna aplikasi. Untuk warna kustom, isi [custom] dengan id [kCustomAccentId].
+  Future<void> setAccent(String id, {Color? custom}) async {
+    if (id == kCustomAccentId) {
+      if (custom == null) return;
+      customAccent = custom;
+    } else if (accentOptionById(id) == null) {
+      return;
+    }
+    accentId = id;
+    _applyPalette();
+
+    // Simpan dulu sebelum UI diperbarui agar pilihan tidak hilang jika aplikasi langsung ditutup.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('accent_id', accentId);
+      await prefs.setInt('accent_custom', customAccent.toARGB32());
+    } catch (_) {
+      // Gagal menyimpan tidak boleh menghalangi perubahan tampilan.
+    }
+
+    notifyListeners();
+    _repaintApp();
+  }
+
   Future<void> setThemeMode(ThemeMode mode) async {
     themeMode = mode;
+    _applyPalette();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       'theme_mode',
       mode == ThemeMode.dark ? 'dark' : 'light',
     );
     notifyListeners();
+    _repaintApp();
   }
 
   Future<void> resetAllData() async {
@@ -487,13 +552,20 @@ class AppState extends ChangeNotifier {
     categoryImages.clear();
     categoryDescriptions.clear();
     themeMode = ThemeMode.light;
+    accentId = kDefaultAccentId;
+    customAccent = kDefaultAccentColor;
+    _applyPalette();
     profile = ShopProfile.defaultProfile;
     _nextTrxId = 1;
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('theme_mode', 'light');
+    await prefs.remove('accent_id');
+    await prefs.remove('accent_custom');
+    await SecurityState.instance.reset();
     await DatabaseHelper.instance.upsertProfile(profile.toMap());
     notifyListeners();
+    _repaintApp();
   }
 
   // ---- Ringkasan & Laporan ----
@@ -540,9 +612,7 @@ class AppState extends ChangeNotifier {
       final revCmp = b.revenue.compareTo(a.revenue);
       return revCmp != 0
           ? revCmp
-          : a.product.name.toLowerCase().compareTo(
-              b.product.name.toLowerCase(),
-            );
+          : a.product.name.toLowerCase().compareTo(b.product.name.toLowerCase());
     });
     return result;
   }
@@ -559,14 +629,10 @@ class AppState extends ChangeNotifier {
           if (minutesAgo < 0 || minutesAgo >= 60) continue;
           values[5 - (minutesAgo ~/ 10)] += t.total;
         }
-        return ChartSeries(const [
-          '-50m',
-          '-40m',
-          '-30m',
-          '-20m',
-          '-10m',
-          'Kini',
-        ], values);
+        return ChartSeries(
+          const ['-50m', '-40m', '-30m', '-20m', '-10m', 'Kini'],
+          values,
+        );
 
       case OmsetRange.day:
         final values = List.filled(8, 0);
@@ -574,16 +640,10 @@ class AppState extends ChangeNotifier {
           final bucket = math.min(7, math.max(0, (t.time.hour - 6) ~/ 2));
           values[bucket] += t.total;
         }
-        return ChartSeries(const [
-          '06',
-          '08',
-          '10',
-          '12',
-          '14',
-          '16',
-          '18',
-          '20',
-        ], values);
+        return ChartSeries(
+          const ['06', '08', '10', '12', '14', '16', '18', '20'],
+          values,
+        );
 
       case OmsetRange.week:
         const dayNames = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -619,18 +679,8 @@ class AppState extends ChangeNotifier {
 
       case OmsetRange.year:
         const monthNames = [
-          'Jan',
-          'Feb',
-          'Mar',
-          'Apr',
-          'Mei',
-          'Jun',
-          'Jul',
-          'Agu',
-          'Sep',
-          'Okt',
-          'Nov',
-          'Des',
+          'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+          'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
         ];
         final labels = <String>[];
         final values = List.filled(12, 0);

@@ -7,7 +7,11 @@ import '../../core/utils/formatters.dart';
 
 /// Diagram batang omset; batang dengan nilai tertinggi disorot dengan warna gradien + angka.
 class OmsetBarChart extends StatelessWidget {
-  const OmsetBarChart({super.key, required this.labels, required this.values});
+  const OmsetBarChart({
+    super.key,
+    required this.labels,
+    required this.values,
+  });
 
   final List<String> labels;
   final List<int> values;
@@ -73,7 +77,7 @@ class _Bar extends StatelessWidget {
                     rupiahShort(value),
                     maxLines: 1,
                     softWrap: false,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       color: AppColors.orangeDeep,
@@ -92,7 +96,7 @@ class _Bar extends StatelessWidget {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
             color: highlight ? null : AppColors.orangeSoft,
             gradient: highlight
-                ? const LinearGradient(
+                ? LinearGradient(
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
                     colors: [AppColors.orange, AppColors.yolk],

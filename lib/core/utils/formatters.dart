@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 /// Mengubah angka ke format Rupiah, contoh: 15000 -> Rp15.000, -5000 -> -Rp5.000.
 String rupiah(int value) {
   final digits = value.abs().toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => '.',
-  );
+        RegExp(r'\B(?=(\d{3})+(?!\d))'),
+        (_) => '.',
+      );
   return '${value < 0 ? '-' : ''}Rp$digits';
 }
 
@@ -48,6 +48,13 @@ String shortDateTime(DateTime time) {
   final dd = time.day.toString().padLeft(2, '0');
   final mm = time.month.toString().padLeft(2, '0');
   return '$dd/$mm • ${clock(time)}';
+}
+
+/// Tanggal dan jam lengkap, contoh: 30/11/2026 • 14:20.
+String fullDateTime(DateTime time) {
+  final dd = time.day.toString().padLeft(2, '0');
+  final mm = time.month.toString().padLeft(2, '0');
+  return '$dd/$mm/${time.year} • ${clock(time)}';
 }
 
 /// Ikon default untuk kategori produk (case-insensitive).

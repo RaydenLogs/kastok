@@ -35,7 +35,11 @@ class FilterSheet extends StatefulWidget {
 }
 
 /// Template batas harga cepat: (min, max); max null berarti tanpa batas atas.
-const _pricePresets = <(int, int?)>[(0, 10000), (10000, 25000), (25000, null)];
+const _pricePresets = <(int, int?)>[
+  (0, 10000),
+  (10000, 25000),
+  (25000, null),
+];
 
 /// Contoh: 10000 -> 10RB.
 String _short(int value) => '${value ~/ 1000}RB';
@@ -232,9 +236,8 @@ class _FilterSheetState extends State<FilterSheet> {
                     _minCtrl.clear();
                     _maxCtrl.clear();
                     setState(
-                      () => _filter = ProductFilter(
-                        sort: widget.sortOptions.first,
-                      ),
+                      () =>
+                          _filter = ProductFilter(sort: widget.sortOptions.first),
                     );
                   },
                   child: const Text('Reset'),
@@ -295,7 +298,7 @@ class _PricePreset extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: selected ? AppColors.text : AppColors.textOn(context),
+              color: selected ? AppColors.onAccentChip : AppColors.textOn(context),
             ),
           ),
         ),

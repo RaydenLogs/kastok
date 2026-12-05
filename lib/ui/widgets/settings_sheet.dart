@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../state/app_state.dart';
 import '../navigation/app_navigator.dart';
+import '../../core/app_info.dart';
+import '../screens/security_screen.dart';
+import '../../state/security_state.dart';
+import 'accent_sheet.dart';
 import 'app_sheet.dart';
 import 'category_sheet.dart';
 import 'menu_row.dart';
@@ -63,7 +67,7 @@ class SettingsSheet extends StatelessWidget {
       title: 'Pengaturan',
       subtitle: 'Akun, toko, dan preferensi aplikasi',
       child: ListenableBuilder(
-        listenable: AppState.instance,
+        listenable: Listenable.merge([AppState.instance, SecurityState.instance]),
         builder: (context, _) {
           final state = AppState.instance;
           return Column(
@@ -84,9 +88,15 @@ class SettingsSheet extends StatelessWidget {
                 onTap: () => _soon(context),
               ),
               MenuRow(
-                icon: Icons.lock_outline_rounded,
-                label: 'Ganti PIN',
-                onTap: () => _soon(context),
+                icon: Icons.security_rounded,
+                label: 'Keamanan',
+                value: SecurityState.instance.enabled ? 'Aktif' : 'Nonaktif',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SecurityScreen(),
+                  ),
+                ),
               ),
               MenuRow(
                 icon: Icons.extension_rounded,
@@ -96,16 +106,22 @@ class SettingsSheet extends StatelessWidget {
               MenuRow(
                 icon: Icons.palette_rounded,
                 label: 'Tema',
-                value: state.themeMode == ThemeMode.dark ? 'Gelap' : 'Terang',
-                onTap: () =>
-                    showAppSheet<void>(context, (_) => const _ThemeSheet()),
+                value:
+                    '${state.themeMode == ThemeMode.dark ? 'Gelap' : 'Terang'}'
+                    ' • ${state.accentLabel}',
+                onTap: () => showAppSheet<void>(
+                  context,
+                  (_) => const _ThemeSheet(),
+                ),
               ),
               MenuRow(
                 icon: Icons.category_rounded,
                 label: 'Kategori Produk',
                 value: '${state.categories.length}',
-                onTap: () =>
-                    showAppSheet<void>(context, (_) => const CategorySheet()),
+                onTap: () => showAppSheet<void>(
+                  context,
+                  (_) => const CategorySheet(),
+                ),
               ),
               MenuRow(
                 icon: Icons.help_outline_rounded,
@@ -119,6 +135,16 @@ class SettingsSheet extends StatelessWidget {
                 danger: true,
                 onTap: () => _confirmReset(context),
               ),
+              const SizedBox(height: 12),
+              Center(
+                child: Text(
+                  'Kastok v$kAppVersion',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.mutedOn(context),
+                  ),
+                ),
+              ),
             ],
           );
         },
@@ -127,34 +153,55 @@ class SettingsSheet extends StatelessWidget {
   }
 }
 
-/// Bottom sheet kecil untuk memilih tema terang atau gelap.
+/// Bottom sheet tema: mode terang/gelap, daftar warna, dan pilih warna (color picker).
 class _ThemeSheet extends StatelessWidget {
   const _ThemeSheet();
 
   @override
   Widget build(BuildContext context) {
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 12),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+          color: AppColors.textOn(context),
+        ),
+      ),
+    );
+
     return AppSheet(
       title: 'Tema',
-      subtitle: 'Pilih tampilan aplikasi',
+      subtitle: 'Mode tampilan dan warna aplikasi',
       child: ListenableBuilder(
         listenable: AppState.instance,
         builder: (context, _) {
           final state = AppState.instance;
-          return SegmentedButton<ThemeMode>(
-            segments: const [
-              ButtonSegment(
-                value: ThemeMode.light,
-                icon: Icon(Icons.light_mode_rounded),
-                label: Text('Terang'),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              label('Mode'),
+              SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: ThemeMode.light,
+                    icon: Icon(Icons.light_mode_rounded),
+                    label: Text('Terang'),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.dark,
+                    icon: Icon(Icons.dark_mode_rounded),
+                    label: Text('Gelap'),
+                  ),
+                ],
+                selected: {state.themeMode},
+                onSelectionChanged: (value) => state.setThemeMode(value.first),
               ),
-              ButtonSegment(
-                value: ThemeMode.dark,
-                icon: Icon(Icons.dark_mode_rounded),
-                label: Text('Gelap'),
-              ),
+              label('Warna'),
+              const AccentGrid(),
+              const SizedBox(height: 8),
             ],
-            selected: {state.themeMode},
-            onSelectionChanged: (value) => state.setThemeMode(value.first),
           );
         },
       ),

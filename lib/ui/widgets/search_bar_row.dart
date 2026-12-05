@@ -62,7 +62,7 @@ class SearchBarRow extends StatelessWidget {
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(30),
                 borderSide: outlined
-                    ? const BorderSide(color: AppColors.orange, width: 1.5)
+                    ? BorderSide(color: AppColors.orange, width: 1.5)
                     : BorderSide.none,
               ),
             ),

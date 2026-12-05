@@ -91,9 +91,7 @@ class DatabaseHelper {
           await db.execute('ALTER TABLE categories ADD COLUMN image_path TEXT');
         }
         if (!categoryCols.any((col) => col['name'] == 'description')) {
-          await db.execute(
-            'ALTER TABLE categories ADD COLUMN description TEXT',
-          );
+          await db.execute('ALTER TABLE categories ADD COLUMN description TEXT');
         }
 
         final trxCols = await db.rawQuery('PRAGMA table_info(transactions)');
@@ -114,10 +112,11 @@ class DatabaseHelper {
 
   Future<void> upsertProfile(Map<String, Object?> data) async {
     final db = await database;
-    await db.insert('profile', {
-      ...data,
-      'id': 1,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert(
+      'profile',
+      {...data, 'id': 1},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<List<Map<String, Object?>>> getProducts() async {
@@ -176,8 +175,7 @@ class DatabaseHelper {
       for (final row in trxRows)
         {
           ...row,
-          'items':
-              itemsByTrx[row['id'] as int] ?? const <Map<String, Object?>>[],
+          'items': itemsByTrx[row['id'] as int] ?? const <Map<String, Object?>>[],
         },
     ];
   }
@@ -199,7 +197,10 @@ class DatabaseHelper {
         'daily_order': dailyOrder,
       });
       for (final item in items) {
-        await txn.insert('transaction_items', {...item, 'transaction_id': id});
+        await txn.insert('transaction_items', {
+          ...item,
+          'transaction_id': id,
+        });
         await txn.rawUpdate(
           'UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?',
           [item['qty'], item['product_id']],

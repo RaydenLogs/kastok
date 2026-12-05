@@ -45,7 +45,7 @@ class ProfileSheet extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.location_on_rounded,
                     size: 18,
                     color: AppColors.orange,

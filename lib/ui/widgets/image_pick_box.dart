@@ -33,7 +33,7 @@ class ImagePickBox extends StatelessWidget {
           children: [
             const SizedBox(height: 8),
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.photo_camera_rounded,
                 color: AppColors.orange,
               ),
@@ -41,7 +41,7 @@ class ImagePickBox extends StatelessWidget {
               onTap: () => Navigator.pop(ctx, ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.photo_library_rounded,
                 color: AppColors.orange,
               ),
@@ -86,7 +86,7 @@ class ImagePickBox extends StatelessWidget {
     final placeholder = Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Icon(
+        Icon(
           Icons.add_photo_alternate_rounded,
           size: 34,
           color: AppColors.orange,
@@ -139,13 +139,13 @@ class ImagePickBox extends StatelessWidget {
               Positioned(
                 right: circle ? 0 : 10,
                 bottom: circle ? 0 : 10,
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 15,
                   backgroundColor: AppColors.orange,
                   child: Icon(
                     Icons.edit_rounded,
                     size: 16,
-                    color: Colors.white,
+                    color: AppColors.onAccent,
                   ),
                 ),
               ),

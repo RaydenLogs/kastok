@@ -4,7 +4,11 @@ import '../../core/theme/app_theme.dart';
 
 /// Tombol filter bulat dengan indikator titik merah ketika filter sedang aktif.
 class FilterButton extends StatelessWidget {
-  const FilterButton({super.key, required this.active, required this.onTap});
+  const FilterButton({
+    super.key,
+    required this.active,
+    required this.onTap,
+  });
 
   final bool active;
   final VoidCallback onTap;
@@ -20,7 +24,7 @@ class FilterButton extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
-            child: const SizedBox(
+            child: SizedBox(
               width: 50,
               height: 50,
               child: Icon(Icons.tune_rounded, color: AppColors.orange),

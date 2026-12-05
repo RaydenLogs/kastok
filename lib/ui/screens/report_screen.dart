@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
-import '../../models/expense.dart';
 import '../../models/product.dart';
 import '../../models/transaction.dart';
 import '../../state/app_state.dart';
@@ -10,8 +9,11 @@ import '../navigation/app_navigator.dart';
 import '../widgets/app_header.dart';
 import '../widgets/omset_bar_chart.dart';
 import '../widgets/pill_chip.dart';
+import '../widgets/report_tiles.dart';
+import 'expense_list_screen.dart';
+import 'transaction_list_screen.dart';
 
-/// Halaman Laporan: grafik omset, produk terlaris, stok menipis, pengeluaran, dan riwayat transaksi.
+/// Halaman Laporan: statistik, catatan pengeluaran, filter kategori, item terlaris, stok menipis, dan riwayat transaksi.
 class ReportScreen extends StatefulWidget {
   const ReportScreen({super.key});
 
@@ -50,21 +52,16 @@ class _ReportScreenState extends State<ReportScreen> {
       listenable: _state,
       builder: (context, _) {
         final series = _state.omsetSeries(_range);
-        final bestSellers = _state
-            .bestSellers(category: _category)
-            .take(5)
-            .toList();
-        final lowStock =
-            _state.products
-                .where(
-                  (p) =>
-                      p.isLow &&
-                      (_category == 'Semua' || p.category == _category),
-                )
-                .toList()
-              ..sort((a, b) => a.stock.compareTo(b.stock));
-        final recentExpenses = _state.expenses.take(4).toList();
-        final recentTransactions = _state.transactions.take(5).toList();
+        final bestSellers = _state.bestSellers(category: _category).take(5).toList();
+        final lowStock = _state.products
+            .where(
+              (p) =>
+                  p.isLow && (_category == 'Semua' || p.category == _category),
+            )
+            .toList()
+          ..sort((a, b) => a.stock.compareTo(b.stock));
+        final recentExpenses = _state.expenses.take(3).toList();
+        final recentTransactions = _state.transactions.take(3).toList();
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -99,22 +96,53 @@ class _ReportScreenState extends State<ReportScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // 1. Statistik: ringkasan di header + kartu omset
                     _OmsetCard(
                       series: series,
                       range: _range,
                       onRange: (r) => setState(() => _range = r),
                     ),
                     const SizedBox(height: 22),
+                    // 2. Catatan pengeluaran (3 teratas)
+                    _SectionTitle(
+                      'Catatan Pengeluaran',
+                      trailing: TextButton.icon(
+                        onPressed: openExpenseSheet,
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('Catat'),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    _ExpenseSummaryCard(
+                      omset: _state.todayOmset,
+                      total: _state.todayExpense,
+                    ),
+                    const SizedBox(height: 12),
+                    if (recentExpenses.isEmpty)
+                      const _EmptyCard('Belum ada catatan')
+                    else ...[
+                      for (final expense in recentExpenses) ...[
+                        ExpenseTile(expense: expense),
+                        const SizedBox(height: 12),
+                      ],
+                      _SeeAllButton(
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ExpenseListScreen(),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    // 3. Filter kategori (berlaku untuk item terlaris dan stok menipis)
                     const _SectionTitle('Filter Kategori'),
                     const SizedBox(height: 10),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          for (final cat in [
-                            'Semua',
-                            ..._state.categories,
-                          ]) ...[
+                          for (final cat in ['Semua', ..._state.categories]) ...[
                             PillChip(
                               label: cat,
                               selected: _category == cat,
@@ -126,10 +154,12 @@ class _ReportScreenState extends State<ReportScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
+                    // 4. Item terlaris
                     const _SectionTitle('Item Terlaris'),
                     const SizedBox(height: 10),
                     _BestSellerCard(items: bestSellers),
                     const SizedBox(height: 22),
+                    // 5. Stok menipis
                     _SectionTitle(
                       'Stok Menipis',
                       trailing: TextButton(
@@ -140,30 +170,25 @@ class _ReportScreenState extends State<ReportScreen> {
                     const SizedBox(height: 6),
                     _LowStockCard(items: lowStock),
                     const SizedBox(height: 22),
-                    _SectionTitle(
-                      'Catatan Pengeluaran',
-                      trailing: TextButton.icon(
-                        onPressed: openExpenseSheet,
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Catat'),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    _ExpenseCard(
-                      items: recentExpenses,
-                      omset: _state.todayOmset,
-                      total: _state.todayExpense,
-                    ),
-                    const SizedBox(height: 22),
+                    // 6. Riwayat transaksi (3 teratas)
                     const _SectionTitle('Riwayat Transaksi'),
                     const SizedBox(height: 10),
                     if (recentTransactions.isEmpty)
                       const _EmptyCard('Belum ada transaksi')
-                    else
+                    else ...[
                       for (final trx in recentTransactions) ...[
-                        _TrxTile(trx: trx),
+                        TrxTile(trx: trx),
                         const SizedBox(height: 12),
                       ],
+                      _SeeAllButton(
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const TransactionListScreen(),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -201,13 +226,8 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-BoxDecoration _cardDecoration(BuildContext context) => BoxDecoration(
-  color: AppColors.surfaceOn(context),
-  borderRadius: BorderRadius.circular(26),
-  boxShadow: const [
-    BoxShadow(color: AppColors.shadow, blurRadius: 14, offset: Offset(0, 5)),
-  ],
-);
+BoxDecoration _cardDecoration(BuildContext context) =>
+    reportCardDecoration(context);
 
 class _GlassStat extends StatelessWidget {
   const _GlassStat({
@@ -231,7 +251,7 @@ class _GlassStat extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, color: Colors.white),
+          Icon(icon, color: AppColors.onAccent),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -239,10 +259,10 @@ class _GlassStat extends StatelessWidget {
               children: [
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: AppColors.onAccent,
                   ),
                 ),
                 Text(
@@ -251,7 +271,7 @@ class _GlassStat extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
-                    color: Colors.white.withValues(alpha: 0.9),
+                    color: AppColors.onAccent.withValues(alpha: 0.9),
                   ),
                 ),
               ],
@@ -288,11 +308,11 @@ class _OmsetCard extends StatelessWidget {
               Container(
                 width: 38,
                 height: 38,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.yolkSoft,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.payments_outlined,
                   size: 20,
                   color: AppColors.orange,
@@ -315,7 +335,7 @@ class _OmsetCard extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               rupiah(series.total),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 34,
                 fontWeight: FontWeight.w800,
                 color: AppColors.orangeDeep,
@@ -527,14 +547,9 @@ class _LowStockCard extends StatelessWidget {
   }
 }
 
-class _ExpenseCard extends StatelessWidget {
-  const _ExpenseCard({
-    required this.items,
-    required this.omset,
-    required this.total,
-  });
+class _ExpenseSummaryCard extends StatelessWidget {
+  const _ExpenseSummaryCard({required this.omset, required this.total});
 
-  final List<Expense> items;
   final int omset;
   final int total;
 
@@ -543,94 +558,43 @@ class _ExpenseCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: _cardDecoration(context),
-      child: Column(
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _Figure(
-                  label: 'Pengeluaran hari ini',
-                  value: rupiah(total),
-                  color: AppColors.danger,
-                ),
-              ),
-              Expanded(
-                child: _Figure(
-                  label: 'Omset - pengeluaran',
-                  value: rupiah(omset - total),
-                  color: AppColors.orangeDeep,
-                ),
-              ),
-            ],
+          Expanded(
+            child: _Figure(
+              label: 'Pengeluaran hari ini',
+              value: rupiah(total),
+              color: AppColors.danger,
+            ),
           ),
-          const SizedBox(height: 8),
-          if (items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'Belum ada catatan',
-                style: TextStyle(color: AppColors.mutedOn(context)),
-              ),
+          Expanded(
+            child: _Figure(
+              label: 'Omset - pengeluaran',
+              value: rupiah(omset - total),
+              color: AppColors.orangeDeep,
             ),
-          for (final expense in items) ...[
-            Divider(height: 1, color: AppColors.outlineOn(context)),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                      color: AppColors.orangeSoft,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      expenseIcon(expense.category),
-                      size: 20,
-                      color: AppColors.orange,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          expense.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textOn(context),
-                          ),
-                        ),
-                        Text(
-                          '${expense.category} • ${shortDateTime(expense.time)}'
-                          '${expense.note.isEmpty ? '' : ' • ${expense.note}'}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.mutedOn(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '-${rupiah(expense.amount)}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.danger,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Tombol "Lihat semua" di bawah daftar 3 teratas.
+class _SeeAllButton extends StatelessWidget {
+  const _SeeAllButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: onTap,
+        icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+        iconAlignment: IconAlignment.end,
+        label: const Text('Lihat semua'),
       ),
     );
   }
@@ -688,71 +652,6 @@ class _EmptyCard extends StatelessWidget {
         text,
         textAlign: TextAlign.center,
         style: TextStyle(color: AppColors.mutedOn(context)),
-      ),
-    );
-  }
-}
-
-class _TrxTile extends StatelessWidget {
-  const _TrxTile({required this.trx});
-
-  final Trx trx;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: _cardDecoration(context),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  trx.code,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textOn(context),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  trx.summary,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.mutedOn(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                rupiah(trx.total),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.orangeDeep,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Kembali ${rupiah(trx.paid - trx.total)}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.mutedOn(context),
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

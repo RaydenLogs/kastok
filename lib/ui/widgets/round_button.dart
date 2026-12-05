@@ -43,7 +43,7 @@ class RoundButton extends StatelessWidget {
             color: disabled
                 ? AppColors.mutedOn(context)
                 : filled
-                ? Colors.white
+                ? AppColors.onAccent
                 : AppColors.orange,
           ),
         ),

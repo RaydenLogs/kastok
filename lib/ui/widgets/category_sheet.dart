@@ -119,7 +119,7 @@ class CategoryAvatar extends StatelessWidget {
       width: size,
       height: size,
       clipBehavior: Clip.antiAlias,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.orangeSoft,
         shape: BoxShape.circle,
       ),

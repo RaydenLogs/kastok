@@ -26,7 +26,7 @@ class AppHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     const radius = BorderRadius.vertical(bottom: Radius.circular(32));
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: AppColors.headerGradient,
         borderRadius: radius,
         boxShadow: [
@@ -55,13 +55,10 @@ class AppHeader extends StatelessWidget {
                         child: InkWell(
                           customBorder: const CircleBorder(),
                           onTap: openSidebar,
-                          child: const SizedBox(
+                          child: SizedBox(
                             width: 44,
                             height: 44,
-                            child: Icon(
-                              Icons.menu_rounded,
-                              color: Colors.white,
-                            ),
+                            child: Icon(Icons.menu_rounded, color: AppColors.onAccent),
                           ),
                         ),
                       ),
@@ -74,10 +71,10 @@ class AppHeader extends StatelessWidget {
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.w800,
-                                color: Colors.white,
+                                color: AppColors.onAccent,
                               ),
                             ),
                             if (subtitle != null)
@@ -87,20 +84,20 @@ class AppHeader extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: Colors.white.withValues(alpha: 0.88),
+                                  color: AppColors.onAccent.withValues(alpha: 0.88),
                                 ),
                               ),
                           ],
                         ),
                       ),
                       if (showAvatar)
-                        const ProfileAvatar(
-                          radius: 22,
-                          onTap: openProfileSheet,
-                        ),
+                        const ProfileAvatar(radius: 22, onTap: openProfileSheet),
                     ],
                   ),
-                  if (child != null) ...[const SizedBox(height: 18), child!],
+                  if (child != null) ...[
+                    const SizedBox(height: 18),
+                    child!,
+                  ],
                 ],
               ),
             ),

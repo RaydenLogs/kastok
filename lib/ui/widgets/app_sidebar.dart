@@ -110,7 +110,7 @@ class _SidebarHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: AppColors.headerGradient,
         borderRadius: BorderRadius.only(bottomRight: Radius.circular(32)),
       ),
@@ -139,10 +139,10 @@ class _SidebarHeader extends StatelessWidget {
                             profile.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: AppColors.onAccent,
                             ),
                           ),
                           Text(
@@ -150,16 +150,16 @@ class _SidebarHeader extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.9),
+                              color: AppColors.onAccent.withValues(alpha: 0.9),
                               fontSize: 13,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Icon(
+                    Icon(
                       Icons.chevron_right_rounded,
-                      color: Colors.white,
+                      color: AppColors.onAccent,
                     ),
                   ],
                 );

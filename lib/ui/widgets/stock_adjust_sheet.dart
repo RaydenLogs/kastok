@@ -76,11 +76,11 @@ class _ChoiceCard extends StatelessWidget {
               Container(
                 width: 52,
                 height: 52,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: AppColors.accentGradient,
                 ),
-                child: Icon(icon, color: Colors.white),
+                child: Icon(icon, color: AppColors.onAccent),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -292,7 +292,9 @@ class _StockAdjustSheetState extends State<StockAdjustSheet> {
                                     ),
                                   ),
                                   Text(
-                                    item.isOut ? 'Habis' : 'Stok ${item.stock}',
+                                    item.isOut
+                                        ? 'Habis'
+                                        : 'Stok ${item.stock}',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w600,
                                       color: item.isLow

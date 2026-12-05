@@ -89,101 +89,94 @@ class _InventoryScreenState extends State<InventoryScreen> {
             if (!didPop) _closeFab();
           },
           child: Scaffold(
-            backgroundColor: Colors.transparent,
-            floatingActionButton: _SpeedDialFab(
-              open: _fabOpen,
-              onToggle: () => setState(() => _fabOpen = !_fabOpen),
-              onAdd: () => _fabAction(openAddChooser),
-              onReduce: () =>
-                  _fabAction(() => openAdjustStock(StockMode.reduce)),
-            ),
-            body: Stack(
-              children: [
-                CustomScrollView(
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: AppHeader(
-                        title: 'Stok Barang',
-                        subtitle: '${_state.products.length} produk terdaftar',
-                        child: _CategorySummary(
-                          products: _state.products,
-                          categories: _state.categories,
-                        ),
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
-                        child: SearchBarRow(
-                          controller: _searchController,
-                          outlined: true,
-                          filterActive: _filter.isCustom,
-                          onChanged: (value) => setState(() => _query = value),
-                          onFilter: _openFilter,
-                        ),
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 10),
-                        child: Text(
-                          'Urut: ${sortLabel(_filter.sort)} • ${items.length} produk',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.mutedOn(context),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (items.isEmpty)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.all(40),
-                          child: Center(
-                            child: Text(
-                              'Produk tidak ditemukan',
-                              style: TextStyle(
-                                color: AppColors.mutedOn(context),
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 170),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate((
-                            context,
-                            index,
-                          ) {
-                            final product = items[index];
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: StockTile(
-                                product: product,
-                                onRestock: () =>
-                                    _state.adjustStock(product.id, 10),
-                                onTap: () => openProductForm(product: product),
-                              ),
-                            );
-                          }, childCount: items.length),
-                        ),
-                      ),
-                  ],
+          backgroundColor: Colors.transparent,
+          floatingActionButton: _SpeedDialFab(
+            open: _fabOpen,
+            onToggle: () => setState(() => _fabOpen = !_fabOpen),
+            onAdd: () => _fabAction(openAddChooser),
+            onReduce: () => _fabAction(() => openAdjustStock(StockMode.reduce)),
+          ),
+          body: Stack(
+            children: [
+              CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: AppHeader(
+                  title: 'Stok Barang',
+                  subtitle: '${_state.products.length} produk terdaftar',
+                  child: _CategorySummary(
+                    products: _state.products,
+                    categories: _state.categories,
+                  ),
                 ),
-                // Latar redup; ketuk di luar menu untuk menutup
-                if (_fabOpen)
-                  Positioned.fill(
-                    child: GestureDetector(
-                      onTap: _closeFab,
-                      child: ColoredBox(
-                        color: Colors.black.withValues(alpha: 0.28),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+                  child: SearchBarRow(
+                    controller: _searchController,
+                    outlined: true,
+                    filterActive: _filter.isCustom,
+                    onChanged: (value) => setState(() => _query = value),
+                    onFilter: _openFilter,
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 10),
+                  child: Text(
+                    'Urut: ${sortLabel(_filter.sort)} • ${items.length} produk',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.mutedOn(context),
+                    ),
+                  ),
+                ),
+              ),
+              if (items.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(40),
+                    child: Center(
+                      child: Text(
+                        'Produk tidak ditemukan',
+                        style: TextStyle(color: AppColors.mutedOn(context)),
                       ),
                     ),
                   ),
-              ],
-            ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 170),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final product = items[index];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: StockTile(
+                          product: product,
+                          onRestock: () => _state.adjustStock(product.id, 10),
+                          onTap: () => openProductForm(product: product),
+                        ),
+                      );
+                    }, childCount: items.length),
+                  ),
+                ),
+            ],
+          ),
+              // Latar redup; ketuk di luar menu untuk menutup
+              if (_fabOpen)
+                Positioned.fill(
+                  child: GestureDetector(
+                    onTap: _closeFab,
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.28),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           ),
         );
       },
@@ -223,7 +216,7 @@ class _SpeedDialFab extends StatelessWidget {
                       label: 'Menambah produk',
                       icon: Icons.add_rounded,
                       background: AppColors.orange,
-                      foreground: Colors.white,
+                      foreground: AppColors.onAccent,
                       onTap: onAdd,
                     ),
                     const SizedBox(height: 14),
@@ -243,7 +236,7 @@ class _SpeedDialFab extends StatelessWidget {
           heroTag: null,
           onPressed: onToggle,
           backgroundColor: AppColors.orange,
-          foregroundColor: Colors.white,
+          foregroundColor: AppColors.onAccent,
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 180),
             transitionBuilder: (child, animation) => RotationTransition(
@@ -322,7 +315,10 @@ class _MiniAction extends StatelessWidget {
 
 /// Kartu ringkasan total produk, status menipis/habis, dan distribusi per kategori.
 class _CategorySummary extends StatelessWidget {
-  const _CategorySummary({required this.products, required this.categories});
+  const _CategorySummary({
+    required this.products,
+    required this.categories,
+  });
 
   final List<Product> products;
   final List<String> categories;
@@ -338,9 +334,9 @@ class _CategorySummary extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceOn(context),
         borderRadius: BorderRadius.circular(28),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x33B8480A),
+            color: AppColors.orangeDeep.withValues(alpha: 0.2),
             blurRadius: 18,
             offset: Offset(0, 8),
           ),
@@ -364,7 +360,7 @@ class _CategorySummary extends StatelessWidget {
                     ),
                     Text(
                       '${products.length}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 34,
                         fontWeight: FontWeight.w800,
                         color: AppColors.orangeDeep,
@@ -452,7 +448,7 @@ class _CategoryTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '$count',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
               color: AppColors.text,
@@ -463,7 +459,7 @@ class _CategoryTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+            style: TextStyle(fontSize: 12.5, color: AppColors.muted),
           ),
         ],
       ),

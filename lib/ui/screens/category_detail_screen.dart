@@ -219,7 +219,7 @@ class _ProductSection extends StatelessWidget {
               ),
               child: Text(
                 '${products.length} produk',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: AppColors.orangeDeep,
@@ -292,7 +292,7 @@ class _ProductSection extends StatelessWidget {
                   ),
                   Text(
                     rupiah(product.price),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
                       color: AppColors.orangeDeep,
                     ),

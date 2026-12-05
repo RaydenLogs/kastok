@@ -26,7 +26,7 @@ class StockTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceOn(context),
         borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
             color: AppColors.shadow,
             blurRadius: 14,
@@ -105,7 +105,7 @@ class StockTile extends StatelessWidget {
                   child: InkWell(
                     customBorder: const StadiumBorder(),
                     onTap: onRestock,
-                    child: const SizedBox(
+                    child: SizedBox(
                       width: 52,
                       height: 40,
                       child: Center(
@@ -143,7 +143,7 @@ class _StockThumb extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [AppColors.yolkSoft, AppColors.orangeSoft],

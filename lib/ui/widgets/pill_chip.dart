@@ -19,7 +19,7 @@ class PillChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Teks gelap di atas oranye lebih terbaca daripada putih/kuning di atas oranye.
-    final fgColor = selected ? AppColors.text : AppColors.textOn(context);
+    final fgColor = selected ? AppColors.onAccentChip : AppColors.textOn(context);
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(

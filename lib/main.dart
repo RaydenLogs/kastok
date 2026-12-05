@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import 'core/theme/app_theme.dart';
 import 'state/app_state.dart';
+import 'state/security_state.dart';
 import 'ui/navigation/main_navigation.dart';
 import 'ui/screens/loading_screen.dart';
+import 'ui/screens/lock_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,9 +17,11 @@ void main() {
 class MyApp extends StatefulWidget {
   const MyApp({
     super.key,
-    this.splashDuration = const Duration(milliseconds: 1400),
+    this.splashDuration = const Duration(seconds: 2),
   });
 
+  /// Jeda setelah data selesai dimuat sebelum masuk ke halaman utama,
+  /// agar logo di layar loading sempat terlihat jelas.
   final Duration splashDuration;
 
   @override
@@ -27,10 +31,9 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late ThemeMode _themeMode = AppState.instance.themeMode;
   bool _isReady = false;
+  bool _locked = false; // True selama layar sandi harus ditampilkan
   String? _initError;
   Timer? _splashTimer;
-  bool _minSplashDone = false;
-  bool _dataReady = false;
 
   @override
   void initState() {
@@ -48,34 +51,17 @@ class _MyAppState extends State<MyApp> {
 
   void _startApp() {
     _initError = null;
-    _minSplashDone = widget.splashDuration <= Duration.zero;
-    _dataReady = AppState.instance.isInitialized;
-
+    _isReady = false;
     _splashTimer?.cancel();
-    if (!_minSplashDone) {
-      _splashTimer = Timer(widget.splashDuration, () {
-        if (!mounted) return;
-        setState(() {
-          _minSplashDone = true;
-          _isReady = _dataReady;
-        });
-      });
-    }
 
-    if (_dataReady) {
-      _isReady = _minSplashDone;
-      return;
-    }
-
-    AppState.instance
-        .initialize()
+    Future.wait([AppState.instance.initialize(), SecurityState.instance.load()])
         .then((_) {
           if (!mounted) return;
           setState(() {
-            _dataReady = true;
             _themeMode = AppState.instance.themeMode;
-            _isReady = _minSplashDone;
+            _locked = SecurityState.instance.enabled; // Urutan: loading > sandi > utama
           });
+          _holdThenEnter();
         })
         .catchError((Object _) {
           if (!mounted) return;
@@ -83,6 +69,18 @@ class _MyAppState extends State<MyApp> {
             _initError = 'Gagal memuat data lokal. Silakan coba lagi.';
           });
         });
+  }
+
+  /// Menahan layar loading selama [MyApp.splashDuration] setelah data siap.
+  void _holdThenEnter() {
+    if (widget.splashDuration <= Duration.zero) {
+      setState(() => _isReady = true);
+      return;
+    }
+    _splashTimer = Timer(widget.splashDuration, () {
+      if (!mounted) return;
+      setState(() => _isReady = true);
+    });
   }
 
   void _onStateChanged() {
@@ -103,7 +101,12 @@ class _MyAppState extends State<MyApp> {
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
         child: _isReady
-            ? const MainNavigation()
+            ? (_locked
+                  ? LockScreen(
+                      key: const ValueKey('lock'),
+                      onUnlocked: () => setState(() => _locked = false),
+                    )
+                  : const MainNavigation(key: ValueKey('main')))
             : LoadingScreen(
                 errorMessage: _initError,
                 onRetry: () {
