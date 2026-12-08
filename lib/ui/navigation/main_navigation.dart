@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/cashier_screen.dart';
 import '../screens/inventory_screen.dart';
+import '../screens/notes_screen.dart';
 import '../screens/report_screen.dart';
 import '../widgets/app_sidebar.dart';
 import 'app_navigator.dart';
@@ -23,6 +24,7 @@ class MainNavigation extends StatelessWidget {
           children: const [
             CashierScreen(),
             InventoryScreen(),
+            NotesScreen(),
             ReportScreen(),
           ],
         ),
@@ -40,6 +42,11 @@ class MainNavigation extends StatelessWidget {
                 icon: Icon(Icons.inventory_2_outlined),
                 selectedIcon: Icon(Icons.inventory_2_rounded),
                 label: 'Stok',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.sticky_note_2_outlined),
+                selectedIcon: Icon(Icons.sticky_note_2_rounded),
+                label: 'Catatan',
               ),
               NavigationDestination(
                 icon: Icon(Icons.bar_chart_rounded),

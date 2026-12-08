@@ -7,15 +7,18 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/product.dart';
 import '../../models/shop_profile.dart';
+import '../../models/transaction.dart';
 import '../../state/app_state.dart';
 import '../navigation/app_navigator.dart';
 import '../widgets/app_header.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/checkout_sheet.dart';
 import '../widgets/filter_sheet.dart';
+import '../widgets/held_orders_sheet.dart';
 import '../widgets/product_card.dart';
 import '../widgets/safe_file_image.dart';
 import '../widgets/search_bar_row.dart';
+import 'receipt_screen.dart';
 
 /// Halaman utama Kasir: katalog produk, keranjang belanja, dan pembayaran.
 class CashierScreen extends StatefulWidget {
@@ -43,8 +46,20 @@ class _CashierScreenState extends State<CashierScreen> {
   @override
   void initState() {
     super.initState();
+    _restoreCartDraft();
     _state.addListener(_onAppStateChanged);
   }
+
+  /// Memulihkan keranjang yang belum dibayar dari sesi sebelumnya.
+  void _restoreCartDraft() {
+    for (final entry in _state.cartDraft.entries) {
+      final product = _state.findProduct(entry.key);
+      if (product == null || product.stock <= 0) continue;
+      _cart[entry.key] = math.min(entry.value, product.stock);
+    }
+  }
+
+  void _persistCart() => _state.saveCartDraft(_cart);
 
   @override
   void dispose() {
@@ -81,7 +96,10 @@ class _CashierScreenState extends State<CashierScreen> {
       changed = true;
     }
 
-    if (changed) setState(() {});
+    if (changed) {
+      _persistCart();
+      setState(() {});
+    }
   }
 
   int get _cartCount => _cart.values.fold(0, (sum, qty) => sum + qty);
@@ -102,6 +120,7 @@ class _CashierScreenState extends State<CashierScreen> {
       return;
     }
     setState(() => _cart[product.id] = currentQty + 1);
+    _persistCart();
   }
 
   void _remove(Product product) {
@@ -113,6 +132,7 @@ class _CashierScreenState extends State<CashierScreen> {
         _cart[product.id] = currentQty - 1;
       }
     });
+    _persistCart();
   }
 
   Future<void> _editQty(Product product) async {
@@ -137,6 +157,7 @@ class _CashierScreenState extends State<CashierScreen> {
         _cart[product.id] = clamped;
       }
     });
+    _persistCart();
   }
 
   Future<void> _openFilter() async {
@@ -153,20 +174,131 @@ class _CashierScreenState extends State<CashierScreen> {
       (_) => CheckoutSheet(
         cart: _cart,
         onChanged: () {
+          _persistCart();
           if (mounted) setState(() {});
         },
-        onPaid: (paid) {
-          final trxId = _state.checkout(_cart, paid);
+        onHold: _holdCurrentCart,
+        onPaid: (options) {
+          final trxId = _state.checkout(_cart, options);
           if (trxId < 0) {
             showSnack('Produk di keranjang sudah tidak tersedia', error: true);
             return;
           }
           setState(_cart.clear);
-          final matches = _state.transactions.where((item) => item.id == trxId);
-          final trx = matches.isEmpty ? null : matches.first;
-          showSnack(trx != null ? '${trx.code} berhasil' : 'Transaksi berhasil');
+          _persistCart();
+          if (!mounted) return;
+          // Struk tampil di layar setelah pembayaran berhasil.
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => ReceiptScreen(trxId: trxId, justPaid: true),
+            ),
+          );
         },
       ),
+    );
+  }
+
+  /// Menahan keranjang saat ini sebagai pesanan sementara.
+  Future<void> _holdCurrentCart() async {
+    if (_cart.isEmpty) return;
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Tahan pesanan'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Nama pesanan (opsional)',
+            hintText: 'Mis. Meja 3 atau nama pembeli',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: const ButtonStyle(
+              minimumSize: WidgetStatePropertyAll(Size(96, 48)),
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, controller.text),
+            child: const Text('Tahan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || !mounted) return;
+
+    final held = _state.holdOrder(name, _cart);
+    if (held == null) return;
+    setState(_cart.clear);
+    _persistCart();
+    showSnack('${held.name} ditahan');
+  }
+
+  Future<void> _openHeldOrders() {
+    return showAppSheet<void>(
+      context,
+      (_) => HeldOrdersSheet(onResume: _resumeHeld),
+    );
+  }
+
+  /// Melanjutkan pesanan yang ditahan; item yang stoknya sudah habis dilewati.
+  Future<void> _resumeHeld(HeldOrder order) async {
+    if (_cart.isNotEmpty) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Ganti keranjang?'),
+          content: const Text(
+            'Keranjang saat ini akan diganti dengan pesanan yang ditahan.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              child: const Text('Ganti'),
+            ),
+          ],
+        ),
+      );
+      if (replace != true || !mounted) return;
+    }
+
+    final restored = <int, int>{};
+    var skipped = 0;
+    for (final entry in order.items.entries) {
+      final product = _state.findProduct(entry.key);
+      if (product == null || product.stock <= 0) {
+        skipped++;
+        continue;
+      }
+      restored[entry.key] = math.min(entry.value, product.stock);
+    }
+    if (restored.isEmpty) {
+      showSnack('Semua produk di pesanan ini sudah tidak tersedia', error: true);
+      return;
+    }
+
+    setState(() {
+      _cart
+        ..clear()
+        ..addAll(restored);
+    });
+    _persistCart();
+    _state.removeHeldOrder(order.id);
+    showSnack(
+      skipped == 0
+          ? '${order.name} dilanjutkan'
+          : '${order.name} dilanjutkan ($skipped produk tidak tersedia dilewati)',
     );
   }
 
@@ -207,6 +339,16 @@ class _CashierScreenState extends State<CashierScreen> {
                                 setState(() => _query = value),
                             onFilter: _openFilter,
                           ),
+                          if (_state.heldOrders.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: _HeldButton(
+                                count: _state.heldOrders.length,
+                                onTap: _openHeldOrders,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -598,6 +740,44 @@ class _CategoryRow extends StatelessWidget {
               const SizedBox(width: 12),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol kecil "Pesanan ditahan (N)" di header Kasir.
+class _HeldButton extends StatelessWidget {
+  const _HeldButton({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.25),
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.pause_circle_rounded, size: 18, color: AppColors.onAccent),
+              const SizedBox(width: 6),
+              Text(
+                'Pesanan ditahan ($count)',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: AppColors.onAccent,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

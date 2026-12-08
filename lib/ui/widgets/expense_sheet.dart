@@ -10,7 +10,10 @@ import 'pill_chip.dart';
 
 /// Formulir pencatatan pengeluaran toko.
 class ExpenseSheet extends StatefulWidget {
-  const ExpenseSheet({super.key});
+  const ExpenseSheet({super.key, this.expense});
+
+  /// Jika diisi, formulir mengedit catatan ini; jika tidak, membuat catatan baru.
+  final Expense? expense;
 
   @override
   State<ExpenseSheet> createState() => _ExpenseSheetState();
@@ -18,10 +21,14 @@ class ExpenseSheet extends StatefulWidget {
 
 class _ExpenseSheetState extends State<ExpenseSheet> {
   final _formKey = GlobalKey<FormState>();
-  final _titleController = TextEditingController();
-  final _amountController = TextEditingController();
-  final _noteController = TextEditingController();
-  String _category = kExpenseCategories.first;
+  late final _titleController = TextEditingController(
+    text: widget.expense?.title,
+  );
+  late final _amountController = TextEditingController(
+    text: widget.expense == null ? null : '${widget.expense!.amount}',
+  );
+  late final _noteController = TextEditingController(text: widget.expense?.note);
+  late String _category = widget.expense?.category ?? kExpenseCategories.first;
 
   @override
   void dispose() {
@@ -34,6 +41,20 @@ class _ExpenseSheetState extends State<ExpenseSheet> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     final state = AppState.instance;
+    final editing = widget.expense;
+    if (editing != null) {
+      state.updateExpense(
+        editing.copyWith(
+          title: _titleController.text.trim(),
+          category: _category,
+          amount: int.parse(_amountController.text),
+          note: _noteController.text.trim(),
+          updatedAt: DateTime.now(),
+        ),
+      );
+      Navigator.pop(context, true); // Pemanggil yang menampilkan pesan
+      return;
+    }
     state.addExpense(
       Expense(
         id: state.nextExpenseId(),
@@ -51,7 +72,7 @@ class _ExpenseSheetState extends State<ExpenseSheet> {
   @override
   Widget build(BuildContext context) {
     return AppSheet(
-      title: 'Catat Pengeluaran',
+      title: widget.expense == null ? 'Catat Pengeluaran' : 'Edit Pengeluaran',
       subtitle: 'Biaya bahan, operasional, dan lainnya',
       child: Form(
         key: _formKey,

@@ -9,6 +9,16 @@ String rupiah(int value) {
   return '${value < 0 ? '-' : ''}Rp$digits';
 }
 
+/// Angka dengan pemisah ribuan titik tanpa simbol, contoh: 15000 -> 15.000.
+String formatNumber(num value) {
+  final rounded = value.round();
+  final digits = rounded.abs().toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => '.',
+  );
+  return '${rounded < 0 ? '-' : ''}$digits';
+}
+
 /// Format singkat untuk label diagram batang, contoh: 1250000 -> 1,3jt | 350000 -> 350rb.
 String rupiahShort(int value) {
   final sign = value < 0 ? '-' : '';
@@ -48,6 +58,14 @@ String shortDateTime(DateTime time) {
   final dd = time.day.toString().padLeft(2, '0');
   final mm = time.month.toString().padLeft(2, '0');
   return '$dd/$mm • ${clock(time)}';
+}
+
+/// Tanggal ringkas dd/MM/yy; [withTime] menambahkan jam. Dipakai di kartu catatan.
+String shortDate(DateTime time, {bool withTime = false}) {
+  final dd = time.day.toString().padLeft(2, '0');
+  final mm = time.month.toString().padLeft(2, '0');
+  final yy = (time.year % 100).toString().padLeft(2, '0');
+  return withTime ? '$dd/$mm/$yy ${clock(time)}' : '$dd/$mm/$yy';
 }
 
 /// Tanggal dan jam lengkap, contoh: 30/11/2026 • 14:20.

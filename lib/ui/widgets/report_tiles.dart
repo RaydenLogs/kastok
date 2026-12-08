@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/expense.dart';
 import '../../models/transaction.dart';
+import '../screens/transaction_detail_screen.dart';
 
 /// Dekorasi kartu yang dipakai di halaman laporan dan daftar lengkap.
 BoxDecoration reportCardDecoration(BuildContext context) => BoxDecoration(
@@ -80,7 +81,8 @@ class ExpenseTile extends StatelessWidget {
   }
 }
 
-/// Kartu satu riwayat transaksi; ketuk untuk melihat detail.
+/// Kartu satu riwayat transaksi; ketuk untuk membuka detail.
+/// Kiri: kode, waktu, jumlah dan nama barang. Kanan: total, bayar, dan kembalian.
 class TrxTile extends StatelessWidget {
   const TrxTile({super.key, required this.trx});
 
@@ -88,31 +90,97 @@ class TrxTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final muted = AppColors.mutedOn(context);
+    final text = AppColors.textOn(context);
+    final voided = trx.voided;
+
+    Widget money(String label, int value, {bool bold = false}) {
+      return Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$label ',
+              style: TextStyle(fontSize: 12, color: muted),
+            ),
+            TextSpan(
+              text: rupiah(value),
+              style: TextStyle(
+                fontSize: bold ? 15 : 12.5,
+                fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+                color: voided
+                    ? muted
+                    : (bold ? AppColors.orangeDeep : text),
+                decoration: voided ? TextDecoration.lineThrough : null,
+              ),
+            ),
+          ],
+        ),
+        textAlign: TextAlign.end,
+      );
+    }
+
+    Widget badge(String label, Color color) => Container(
+      margin: const EdgeInsets.only(left: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      ),
+    );
+
     return _TileShell(
-      onTap: () => showTrxDetail(context, trx),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => TransactionDetailScreen(trxId: trx.id),
+        ),
+      ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  trx.code,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textOn(context),
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        trx.code,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: text,
+                        ),
+                      ),
+                    ),
+                    if (voided)
+                      badge('Dibatalkan', AppColors.danger)
+                    else if (trx.hasReturn)
+                      badge('Retur', AppColors.orangeDeep),
+                  ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
-                  trx.summary,
-                  maxLines: 1,
+                  '${fullDateTime(trx.time)} • ${trx.method.label}',
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${trx.count} item • ${trx.summary}',
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.mutedOn(context),
-                  ),
+                  style: TextStyle(fontSize: 12.5, height: 1.3, color: text),
                 ),
               ],
             ),
@@ -121,22 +189,11 @@ class TrxTile extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                rupiah(trx.total),
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.orangeDeep,
-                ),
-              ),
+              money('Total', trx.total, bold: true),
               const SizedBox(height: 4),
-              Text(
-                'Kembali ${rupiah(trx.paid - trx.total)}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.mutedOn(context),
-                ),
-              ),
+              money('Bayar', trx.paid),
+              const SizedBox(height: 2),
+              money('Kembali', trx.change),
             ],
           ),
         ],
@@ -179,15 +236,16 @@ Future<void> showExpenseDetail(BuildContext context, Expense expense) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _DetailRow('Judul', expense.title),
-            _DetailRow('Kategori', expense.category),
-            _DetailRow(
+            DetailRow('Judul', expense.title),
+            DetailRow('Kategori', expense.category),
+            DetailRow(
               'Jumlah',
               rupiah(expense.amount),
               valueColor: AppColors.danger,
             ),
-            _DetailRow('Waktu', fullDateTime(expense.time)),
-            _DetailRow(
+            DetailRow('Dibuat', fullDateTime(expense.time)),
+            DetailRow('Diedit', fullDateTime(expense.lastEdited)),
+            DetailRow(
               'Deskripsi',
               expense.note.isEmpty ? '-' : expense.note,
             ),
@@ -206,88 +264,9 @@ Future<void> showExpenseDetail(BuildContext context, Expense expense) {
   );
 }
 
-/// Pop up detail transaksi: kode, waktu, daftar item, total, bayar, dan kembalian.
-Future<void> showTrxDetail(BuildContext context, Trx trx) {
-  return showDialog<void>(
-    context: context,
-    builder: (dialogContext) {
-      final muted = AppColors.mutedOn(dialogContext);
-      final text = AppColors.textOn(dialogContext);
-      return AlertDialog(
-        title: const Text('Detail Transaksi'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _DetailRow('Kode', trx.code),
-                _DetailRow('Waktu', fullDateTime(trx.time)),
-                const SizedBox(height: 4),
-                Divider(color: AppColors.outlineOn(dialogContext)),
-                for (final item in trx.items)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.name,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: text,
-                                ),
-                              ),
-                              Text(
-                                '${item.qty} x ${rupiah(item.price)}',
-                                style: TextStyle(fontSize: 12.5, color: muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          rupiah(item.subtotal),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: text,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                Divider(color: AppColors.outlineOn(dialogContext)),
-                _DetailRow('Jumlah item', '${trx.count}'),
-                _DetailRow(
-                  'Total',
-                  rupiah(trx.total),
-                  valueColor: AppColors.orangeDeep,
-                ),
-                _DetailRow('Bayar', rupiah(trx.paid)),
-                _DetailRow('Kembali', rupiah(trx.paid - trx.total)),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Tutup'),
-          ),
-        ],
-      );
-    },
-  );
-}
-
 /// Baris "label: nilai" pada pop up detail.
-class _DetailRow extends StatelessWidget {
-  const _DetailRow(this.label, this.value, {this.valueColor});
+class DetailRow extends StatelessWidget {
+  const DetailRow(this.label, this.value, {super.key, this.valueColor});
 
   final String label;
   final String value;

@@ -4,7 +4,11 @@ import '../../core/theme/app_theme.dart';
 import '../../state/app_state.dart';
 import '../navigation/app_navigator.dart';
 import '../../core/app_info.dart';
+import '../screens/about_screen.dart';
+import '../screens/help_screen.dart';
+import '../screens/integrations_screen.dart';
 import '../screens/security_screen.dart';
+import '../screens/store_settings_screen.dart';
 import '../../state/security_state.dart';
 import 'accent_sheet.dart';
 import 'app_sheet.dart';
@@ -14,11 +18,6 @@ import 'menu_row.dart';
 /// Bottom sheet pengaturan: menu akun, integrasi, tema, kategori, dan hapus data.
 class SettingsSheet extends StatelessWidget {
   const SettingsSheet({super.key});
-
-  void _soon(BuildContext context) {
-    Navigator.pop(context);
-    showSnack('Segera hadir');
-  }
 
   Future<void> _confirmReset(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -85,7 +84,12 @@ class SettingsSheet extends StatelessWidget {
               MenuRow(
                 icon: Icons.storefront_rounded,
                 label: 'Pengaturan Toko',
-                onTap: () => _soon(context),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StoreSettingsScreen(),
+                  ),
+                ),
               ),
               MenuRow(
                 icon: Icons.security_rounded,
@@ -101,7 +105,12 @@ class SettingsSheet extends StatelessWidget {
               MenuRow(
                 icon: Icons.extension_rounded,
                 label: 'Integrasi',
-                onTap: () => _soon(context),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const IntegrationsScreen(),
+                  ),
+                ),
               ),
               MenuRow(
                 icon: Icons.palette_rounded,
@@ -126,7 +135,18 @@ class SettingsSheet extends StatelessWidget {
               MenuRow(
                 icon: Icons.help_outline_rounded,
                 label: 'Bantuan',
-                onTap: () => _soon(context),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => const HelpScreen()),
+                ),
+              ),
+              MenuRow(
+                icon: Icons.info_outline_rounded,
+                label: 'Tentang',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+                ),
               ),
               Divider(color: AppColors.outlineOn(context)),
               MenuRow(

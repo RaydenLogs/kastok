@@ -4,23 +4,26 @@ import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/product.dart';
+import '../../models/transaction.dart';
 import '../../state/app_state.dart';
 import 'app_sheet.dart';
 import 'pill_chip.dart';
 import 'round_button.dart';
 
-/// Bottom sheet ringkasan keranjang dan input uang pembayaran.
+/// Bottom sheet pembayaran: keranjang, catatan, diskon, PPN, metode bayar, dan uang bayar.
 class CheckoutSheet extends StatefulWidget {
   const CheckoutSheet({
     super.key,
     required this.cart,
     required this.onChanged,
     required this.onPaid,
+    required this.onHold,
   });
 
   final Map<int, int> cart;
   final VoidCallback onChanged;
-  final ValueChanged<int> onPaid;
+  final ValueChanged<CheckoutOptions> onPaid;
+  final VoidCallback onHold; // Tahan pesanan ini
 
   @override
   State<CheckoutSheet> createState() => _CheckoutSheetState();
@@ -28,21 +31,46 @@ class CheckoutSheet extends StatefulWidget {
 
 class _CheckoutSheetState extends State<CheckoutSheet> {
   final _payController = TextEditingController();
+  final _noteController = TextEditingController();
+  final _discountController = TextEditingController();
+  late final _taxController = TextEditingController(
+    text: '${AppState.instance.taxPercent}',
+  );
+
+  bool _discountIsPercent = false;
+  bool _taxOn = false;
+  PaymentMethod _method = PaymentMethod.cash;
   bool _isSubmitting = false;
 
   Product? _findProduct(int id) => AppState.instance.findProduct(id);
 
-  int get _total => widget.cart.entries.fold(0, (sum, entry) {
-    final product = _findProduct(entry.key);
-    return product == null ? sum : sum + product.price * entry.value;
-  });
+  int get _subtotal => AppState.instance.cartSubtotal(widget.cart);
+  int get _discountValue => int.tryParse(_discountController.text) ?? 0;
+  int get _taxPercent =>
+      _taxOn
+      ? (int.tryParse(_taxController.text) ?? 0).clamp(0, 100).toInt()
+      : 0;
 
+  TrxTotals get _totals => TrxTotals.compute(
+    subtotal: _subtotal,
+    discountPercent: _discountIsPercent ? _discountValue : 0,
+    discountNominal: _discountIsPercent ? 0 : _discountValue,
+    taxPercent: _taxPercent,
+  );
+
+  int get _total => _totals.total;
   int get _paid => int.tryParse(_payController.text) ?? 0;
-  bool get _canPay => !_isSubmitting && _total > 0 && _paid >= _total;
+  bool get _canPay =>
+      !_isSubmitting &&
+      _subtotal > 0 &&
+      (!_method.isCash || _paid >= _total);
 
   @override
   void dispose() {
     _payController.dispose();
+    _noteController.dispose();
+    _discountController.dispose();
+    _taxController.dispose();
     super.dispose();
   }
 
@@ -78,9 +106,23 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   void _pay() {
     if (!_canPay) return;
     _isSubmitting = true;
-    final paidAmount = _paid;
+    final options = CheckoutOptions(
+      paid: _paid,
+      method: _method,
+      discountPercent: _discountIsPercent
+          ? _discountValue.clamp(0, 100).toInt()
+          : 0,
+      discountNominal: _discountIsPercent ? 0 : _discountValue,
+      taxPercent: _taxPercent,
+      note: _noteController.text,
+    );
     Navigator.pop(context);
-    widget.onPaid(paidAmount);
+    widget.onPaid(options);
+  }
+
+  void _hold() {
+    Navigator.pop(context);
+    widget.onHold();
   }
 
   @override
@@ -88,13 +130,15 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
     return ListenableBuilder(
       listenable: AppState.instance,
       builder: (context, _) {
-        final total = _total;
+        final totals = _totals;
+        final total = totals.total;
         final change = _paid - total;
         final rows = <(Product, int)>[
           for (final entry in widget.cart.entries)
             if (_findProduct(entry.key) case final product?)
               (product, entry.value),
         ];
+        final muted = AppColors.mutedOn(context);
 
         return AppSheet(
           title: 'Keranjang',
@@ -111,55 +155,187 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                       : null,
                 ),
               Divider(height: 28, color: AppColors.outlineOn(context)),
-              _SummaryLine(label: 'Total', value: rupiah(total), bold: true),
-              const SizedBox(height: 14),
               TextField(
-                controller: _payController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(12),
-                ],
-                onChanged: (_) => setState(() {}),
+                controller: _noteController,
+                textCapitalization: TextCapitalization.sentences,
+                inputFormatters: [LengthLimitingTextInputFormatter(100)],
                 decoration: const InputDecoration(
-                  labelText: 'Uang bayar',
-                  prefixText: 'Rp ',
+                  labelText: 'Catatan transaksi (opsional)',
+                  hintText: 'Nama pembeli, meja, dsb.',
                 ),
               ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _discountController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(
+                          _discountIsPercent ? 3 : 9,
+                        ),
+                      ],
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Diskon',
+                        prefixText: _discountIsPercent ? null : 'Rp ',
+                        suffixText: _discountIsPercent ? '%' : null,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    style: SegmentedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Rp')),
+                      ButtonSegment(value: true, label: Text('%')),
+                    ],
+                    selected: {_discountIsPercent},
+                    onSelectionChanged: (value) => setState(() {
+                      _discountIsPercent = value.first;
+                      _discountController.clear();
+                    }),
+                  ),
+                ],
+              ),
               const SizedBox(height: 10),
+              Row(
+                children: [
+                  Switch(
+                    value: _taxOn,
+                    onChanged: (value) => setState(() => _taxOn = value),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      'PPN',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textOn(context),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 110,
+                    child: TextField(
+                      controller: _taxController,
+                      enabled: _taxOn,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(3),
+                      ],
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(suffixText: '%'),
+                    ),
+                  ),
+                ],
+              ),
+              Divider(height: 28, color: AppColors.outlineOn(context)),
+              _SummaryLine(label: 'Subtotal', value: rupiah(totals.subtotal)),
+              if (totals.discount > 0) ...[
+                const SizedBox(height: 6),
+                _SummaryLine(
+                  label: _discountIsPercent && _discountValue > 0
+                      ? 'Diskon ($_discountValue%)'
+                      : 'Diskon',
+                  value: '-${rupiah(totals.discount)}',
+                  color: AppColors.danger,
+                ),
+              ],
+              if (totals.tax > 0) ...[
+                const SizedBox(height: 6),
+                _SummaryLine(
+                  label: 'PPN ($_taxPercent%)',
+                  value: rupiah(totals.tax),
+                ),
+              ],
+              const SizedBox(height: 10),
+              _SummaryLine(label: 'Total', value: rupiah(total), bold: true),
+              const SizedBox(height: 16),
+              Text(
+                'Metode pembayaran',
+                style: TextStyle(fontWeight: FontWeight.w800, color: muted),
+              ),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  PillChip(
-                    label: 'Uang pas',
-                    selected: false,
-                    onTap: () => _setPaid(total),
-                  ),
-                  PillChip(
-                    label: 'Rp50.000',
-                    selected: false,
-                    onTap: () => _setPaid(50000),
-                  ),
-                  PillChip(
-                    label: 'Rp100.000',
-                    selected: false,
-                    onTap: () => _setPaid(100000),
-                  ),
+                  for (final method in PaymentMethod.values)
+                    PillChip(
+                      label: method.label,
+                      icon: method.icon,
+                      selected: _method == method,
+                      onTap: () => setState(() => _method = method),
+                    ),
                 ],
               ),
-              if (_paid > 0) ...[
-                const SizedBox(height: 14),
-                _SummaryLine(
-                  label: change >= 0 ? 'Kembalian' : 'Uang kurang',
-                  value: rupiah(change.abs()),
-                  color: change >= 0 ? AppColors.orangeDeep : AppColors.danger,
+              const SizedBox(height: 14),
+              if (_method.isCash) ...[
+                TextField(
+                  controller: _payController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(12),
+                  ],
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Uang bayar',
+                    prefixText: 'Rp ',
+                  ),
                 ),
-              ],
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final amount in quickPaymentSuggestions(total))
+                      PillChip(
+                        label: amount == total ? 'Uang pas' : rupiah(amount),
+                        selected: false,
+                        onTap: () => _setPaid(amount),
+                      ),
+                  ],
+                ),
+                if (_paid > 0) ...[
+                  const SizedBox(height: 14),
+                  _SummaryLine(
+                    label: change >= 0 ? 'Kembalian' : 'Uang kurang',
+                    value: rupiah(change.abs()),
+                    color: change >= 0 ? AppColors.orangeDeep : AppColors.danger,
+                  ),
+                ],
+              ] else
+                Text(
+                  'Dibayar pas lewat ${_method.label}. Pembayaran hanya dicatat; '
+                  'pastikan dana sudah diterima.',
+                  style: TextStyle(fontSize: 13, color: muted),
+                ),
               const SizedBox(height: 18),
-              FilledButton(
-                onPressed: _canPay ? _pay : null,
-                child: const Text('Bayar'),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: widget.cart.isEmpty ? null : _hold,
+                      child: const Text('Tahan'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      onPressed: _canPay ? _pay : null,
+                      child: const Text('Bayar'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

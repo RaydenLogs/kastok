@@ -1,14 +1,17 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/services/app_logger.dart';
 import '../core/theme/accent_options.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../data/database_helper.dart';
 import 'security_state.dart';
 import '../models/expense.dart';
+import '../models/note.dart';
 import '../models/product.dart';
 import '../models/shop_profile.dart';
 import '../models/transaction.dart';
@@ -21,6 +24,17 @@ class AppState extends ChangeNotifier {
   final List<Product> products = [];
   final List<Trx> transactions = []; // Urutan terbaru di indeks 0
   final List<Expense> expenses = [];
+  final List<Note> notes = [];
+  final List<HeldOrder> heldOrders = []; // Pesanan yang ditahan, terbaru di indeks 0
+
+  /// Isi keranjang yang belum dibayar (productId -> qty); disimpan otomatis.
+  final Map<int, int> cartDraft = {};
+
+  /// Persen PPN yang terakhir dipakai di layar pembayaran.
+  int taxPercent = 11;
+
+  /// Jumlah kolom grid di halaman Catatan (2, 3, atau 4).
+  int notesColumns = 2;
   final List<String> categories = [];
   final Map<String, String?> categoryImages = {};
   final Map<String, String?> categoryDescriptions = {};
@@ -42,8 +56,12 @@ class AppState extends ChangeNotifier {
   Future<void> _writeQueue = Future<void>.value();
 
   Future<void> _enqueueWrite(Future<void> Function() task) {
-    _writeQueue = _writeQueue.then((_) => task()).catchError((Object _) {
-      // Menjaga antrean tetap hidup jika salah satu operasi gagal.
+    _writeQueue = _writeQueue.then((_) => task()).catchError((
+      Object error,
+      StackTrace stack,
+    ) {
+      // Menjaga antrean tetap hidup dan mencatat error ke log lokal.
+      AppLogger.instance.logError('AppState.writeQueue', error, stack);
     });
     return _writeQueue;
   }
@@ -90,11 +108,19 @@ class AppState extends ChangeNotifier {
       accentId = kDefaultAccentId; // Id tidak dikenal
     }
     _applyPalette();
+    taxPercent = (prefs.getInt('tax_percent') ?? 11).clamp(0, 100).toInt();
+    _loadCartDraft(prefs.getString('cart_draft'));
+    final savedColumns = prefs.getInt('notes_columns');
+    if (savedColumns != null && savedColumns >= 2 && savedColumns <= 4) {
+      notesColumns = savedColumns;
+    }
 
     await _loadCategories(db);
     await _loadProfile(db);
     await _loadProducts(db);
     await _loadExpenses(db);
+    await _loadNotes(db);
+    await _loadHeldOrders(db);
     await _loadTransactions(db);
 
     isInitialized = true;
@@ -156,6 +182,51 @@ class AppState extends ChangeNotifier {
       ..addAll(rows.map(Expense.fromMap));
   }
 
+  Future<void> _loadNotes(DatabaseHelper db) async {
+    final rows = await db.getNotes();
+    notes
+      ..clear()
+      ..addAll(rows.map(Note.fromMap));
+  }
+
+  Future<void> _loadHeldOrders(DatabaseHelper db) async {
+    final rows = await db.getHeldOrders();
+    heldOrders.clear();
+    for (final row in rows) {
+      try {
+        final decoded = jsonDecode(row['items'] as String) as Map<String, dynamic>;
+        heldOrders.add(
+          HeldOrder(
+            id: row['id'] as int,
+            name: (row['name'] as String?) ?? '',
+            items: {
+              for (final e in decoded.entries) int.parse(e.key): e.value as int,
+            },
+            createdAt: DateTime.fromMillisecondsSinceEpoch(
+              (row['created_at'] as int?) ?? 0,
+            ),
+          ),
+        );
+      } catch (_) {
+        // Data pesanan rusak dilewati.
+      }
+    }
+  }
+
+  void _loadCartDraft(String? raw) {
+    cartDraft.clear();
+    if (raw == null) return;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      for (final e in decoded.entries) {
+        final qty = e.value as int;
+        if (qty > 0) cartDraft[int.parse(e.key)] = qty;
+      }
+    } catch (_) {
+      cartDraft.clear();
+    }
+  }
+
   Future<void> _loadTransactions(DatabaseHelper db) async {
     final rows = await db.getTransactions();
     final loaded = rows.map(Trx.fromMap).toList();
@@ -169,15 +240,7 @@ class AppState extends ChangeNotifier {
       final dateKey = '${trx.time.year}-${trx.time.month}-${trx.time.day}';
       final seq = dailyCounters[dateKey] ?? 0;
       dailyCounters[dateKey] = seq + 1;
-      normalized.add(
-        Trx(
-          id: trx.id,
-          time: trx.time,
-          items: trx.items,
-          paid: trx.paid,
-          sequence: seq,
-        ),
-      );
+      normalized.add(trx.copyWith(sequence: seq));
     }
 
     transactions
@@ -192,10 +255,12 @@ class AppState extends ChangeNotifier {
 
   bool _isLegacyPlaceholder(Map<String, Object?> row) =>
       row['name'] == 'Nama' &&
-      row['shop'] == 'Toko' &&
-      row['role'] == 'Kasir' &&
+      (row['shop'] == 'Toko' || row['shop'] == 'Nama Toko') &&
+      (row['role'] == 'Kasir' || row['role'] == 'kasir') &&
       row['address'] == 'Alamat' &&
-      row['photo_path'] == null;
+      row['photo_path'] == null &&
+      ((row['phone'] as String?) ?? '').isEmpty &&
+      row['receipt_logo_path'] == null;
 
   // ---- Produk ----
 
@@ -218,6 +283,9 @@ class AppState extends ChangeNotifier {
 
   void deleteProduct(int id) {
     products.removeWhere((p) => p.id == id);
+    if (cartDraft.remove(id) != null) {
+      saveCartDraft(cartDraft);
+    }
     _enqueueWrite(() => DatabaseHelper.instance.deleteProduct(id));
     notifyListeners();
   }
@@ -239,12 +307,18 @@ class AppState extends ChangeNotifier {
 
   // ---- Transaksi ----
 
+  /// Subtotal keranjang berdasarkan harga produk saat ini (item yang valid saja).
+  int cartSubtotal(Map<int, int> cart) => cart.entries.fold(0, (sum, entry) {
+    final product = findProduct(entry.key);
+    return product == null ? sum : sum + product.price * entry.value;
+  });
+
   /// Memproses pembayaran keranjang dan mengurangi stok.
-  /// Mengembalikan ID transaksi (>= 1) jika berhasil, atau -1 jika keranjang tidak valid.
-  int checkout(Map<int, int> cart, int paid) {
+  /// Mengembalikan ID transaksi (>= 1) jika berhasil, atau -1 jika keranjang/pembayaran tidak valid.
+  int checkout(Map<int, int> cart, CheckoutOptions options) {
     final items = <TrxItem>[];
     final pendingStockUpdates = <int, int>{};
-    var computedTotal = 0;
+    var subtotal = 0;
 
     for (final entry in cart.entries) {
       final qty = entry.value;
@@ -255,11 +329,20 @@ class AppState extends ChangeNotifier {
 
       final item = TrxItem(product.id, product.name, qty, product.price);
       items.add(item);
-      computedTotal += item.subtotal;
+      subtotal += item.subtotal;
       pendingStockUpdates[product.id] = qty;
     }
+    if (items.isEmpty) return -1;
 
-    if (items.isEmpty || paid < computedTotal) return -1;
+    final totals = TrxTotals.compute(
+      subtotal: subtotal,
+      discountPercent: options.discountPercent,
+      discountNominal: options.discountNominal,
+      taxPercent: options.taxPercent,
+    );
+    // Non-tunai dibayar pas; tunai harus cukup.
+    final paid = options.method.isCash ? options.paid : totals.total;
+    if (paid < totals.total) return -1;
 
     // Kurangi stok di memori hanya setelah seluruh item dan pembayaran tervalidasi.
     for (final entry in pendingStockUpdates.entries) {
@@ -280,12 +363,19 @@ class AppState extends ChangeNotifier {
       }
     }
 
+    final note = options.note.trim();
     final trx = Trx(
       id: id,
       time: now,
       items: items,
       paid: paid,
       sequence: maxTodaySeq + 1,
+      discount: totals.discount,
+      discountPercent: options.discountPercent.clamp(0, 100).toInt(),
+      tax: totals.tax,
+      taxPercent: options.taxPercent,
+      method: options.method,
+      note: note,
     );
     transactions.insert(0, trx);
 
@@ -297,15 +387,258 @@ class AppState extends ChangeNotifier {
         paid: paid,
         dailyOrder: trx.sequence,
         items: itemMaps,
+        discount: trx.discount,
+        discountPercent: trx.discountPercent,
+        tax: trx.tax,
+        taxPercent: trx.taxPercent,
+        paymentMethod: trx.method.id,
+        note: note,
+      ),
+    );
+    if (options.taxPercent != taxPercent && options.taxPercent > 0) {
+      setTaxPercent(options.taxPercent);
+    }
+    notifyListeners();
+    return id;
+  }
+
+  Trx? findTrx(int id) {
+    for (final trx in transactions) {
+      if (trx.id == id) return trx;
+    }
+    return null;
+  }
+
+  /// Membatalkan transaksi: stok barang yang belum diretur dikembalikan dan
+  /// transaksi tidak dihitung lagi di laporan. Mengembalikan `false` jika tidak bisa.
+  bool voidTransaction(int id, String reason) {
+    final index = transactions.indexWhere((t) => t.id == id);
+    if (index == -1 || transactions[index].voided) return false;
+    final trx = transactions[index];
+    final now = DateTime.now();
+
+    for (final item in trx.items) {
+      final remaining = item.netQty;
+      if (remaining <= 0) continue;
+      final p = products.indexWhere((product) => product.id == item.productId);
+      if (p != -1) {
+        products[p] = products[p].copyWith(stock: products[p].stock + remaining);
+      }
+    }
+    final cleanReason = reason.trim();
+    transactions[index] = trx.copyWith(
+      voided: true,
+      voidReason: cleanReason,
+      voidedAt: now,
+    );
+    _enqueueWrite(
+      () => DatabaseHelper.instance.voidTransaction(
+        id: id,
+        reason: cleanReason,
+        voidedAt: now.millisecondsSinceEpoch,
       ),
     );
     notifyListeners();
-    return id;
+    return true;
+  }
+
+  /// Retur sebagian ([returns]: productId -> jumlah). Stok dikembalikan.
+  /// Mengembalikan jumlah uang yang harus dikembalikan ke pembeli, atau -1 jika tidak valid.
+  int returnItems(int id, Map<int, int> returns) {
+    final index = transactions.indexWhere((t) => t.id == id);
+    if (index == -1) return -1;
+    final trx = transactions[index];
+    if (trx.voided) return -1;
+
+    final valid = <int, int>{};
+    for (final entry in returns.entries) {
+      if (entry.value <= 0) continue;
+      final item = trx.items.where((i) => i.productId == entry.key);
+      if (item.isEmpty || entry.value > item.first.remainingReturnable) {
+        return -1;
+      }
+      valid[entry.key] = entry.value;
+    }
+    if (valid.isEmpty) return -1;
+
+    final refundBefore = trx.refund;
+    final newItems = [
+      for (final item in trx.items)
+        valid.containsKey(item.productId)
+            ? item.copyWith(returnedQty: item.returnedQty + valid[item.productId]!)
+            : item,
+    ];
+    for (final entry in valid.entries) {
+      final p = products.indexWhere((product) => product.id == entry.key);
+      if (p != -1) {
+        products[p] = products[p].copyWith(stock: products[p].stock + entry.value);
+      }
+    }
+    final updated = trx.copyWith(items: newItems);
+    transactions[index] = updated;
+    _enqueueWrite(
+      () => DatabaseHelper.instance.returnItems(id: id, returns: valid),
+    );
+    notifyListeners();
+    return updated.refund - refundBefore;
+  }
+
+  // ---- Pesanan ditahan dan draf keranjang ----
+
+  Future<void> setTaxPercent(int percent) async {
+    taxPercent = percent.clamp(0, 100).toInt();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('tax_percent', taxPercent);
+    } catch (_) {
+      // Abaikan kegagalan menyimpan preferensi.
+    }
+  }
+
+  /// Menyimpan draf keranjang agar tidak hilang saat aplikasi ditutup.
+  void saveCartDraft(Map<int, int> cart) {
+    cartDraft
+      ..clear()
+      ..addAll({
+        for (final e in cart.entries)
+          if (e.value > 0) e.key: e.value,
+      });
+    final isEmpty = cartDraft.isEmpty;
+    final json = jsonEncode({for (final e in cartDraft.entries) '${e.key}': e.value});
+    _enqueueWrite(() async {
+      final prefs = await SharedPreferences.getInstance();
+      if (isEmpty) {
+        await prefs.remove('cart_draft');
+      } else {
+        await prefs.setString('cart_draft', json);
+      }
+    });
+  }
+
+  int nextHeldOrderId() => generateId(heldOrders.map((h) => h.id));
+
+  /// Menahan keranjang sebagai pesanan sementara. Mengembalikan pesanan yang dibuat.
+  HeldOrder? holdOrder(String name, Map<int, int> cart) {
+    final items = {
+      for (final e in cart.entries)
+        if (e.value > 0) e.key: e.value,
+    };
+    if (items.isEmpty) return null;
+    final id = nextHeldOrderId();
+    final cleanName = name.trim().isEmpty ? 'Pesanan #$id' : name.trim();
+    final held = HeldOrder(
+      id: id,
+      name: cleanName,
+      items: items,
+      createdAt: DateTime.now(),
+    );
+    heldOrders.insert(0, held);
+    final data = {
+      'id': id,
+      'name': cleanName,
+      'items': jsonEncode({for (final e in items.entries) '${e.key}': e.value}),
+      'created_at': held.createdAt.millisecondsSinceEpoch,
+    };
+    _enqueueWrite(() => DatabaseHelper.instance.upsertHeldOrder(data));
+    notifyListeners();
+    return held;
+  }
+
+  void removeHeldOrder(int id) {
+    heldOrders.removeWhere((h) => h.id == id);
+    _enqueueWrite(() => DatabaseHelper.instance.deleteHeldOrder(id));
+    notifyListeners();
   }
 
   void deleteTransaction(int id) {
     transactions.removeWhere((t) => t.id == id);
     _enqueueWrite(() => DatabaseHelper.instance.deleteTransaction(id));
+    notifyListeners();
+  }
+
+  // ---- Catatan ----
+
+  int nextNoteId() => generateId(notes.map((n) => n.id));
+
+  Future<void> setNotesColumns(int columns) async {
+    if (columns < 2 || columns > 4 || columns == notesColumns) return;
+    notesColumns = columns;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('notes_columns', columns);
+    } catch (_) {
+      // Gagal menyimpan tidak menghalangi perubahan tampilan.
+    }
+  }
+
+  /// Semua kartu di halaman Catatan (catatan biasa + catatan pengeluaran),
+  /// diurutkan dari yang terakhir diubah.
+  List<NoteEntry> get noteEntries {
+    final entries = <NoteEntry>[
+      for (final note in notes)
+        NoteEntry(
+          kind: NoteKind.note,
+          id: note.id,
+          title: note.title,
+          snippet: note.content,
+          createdAt: note.createdAt,
+          updatedAt: note.updatedAt,
+          pinned: note.pinned,
+        ),
+      for (final expense in expenses)
+        NoteEntry(
+          kind: NoteKind.expense,
+          id: expense.id,
+          title: expense.title,
+          snippet:
+              '${rupiah(expense.amount)} • ${expense.category}'
+              '${expense.note.isEmpty ? '' : '\n${expense.note}'}',
+          createdAt: expense.time,
+          updatedAt: expense.lastEdited,
+          pinned: expense.pinned,
+        ),
+    ];
+    entries.sort((a, b) {
+      if (a.pinned != b.pinned) return a.pinned ? -1 : 1; // Yang disematkan di atas
+      return b.updatedAt.compareTo(a.updatedAt);
+    });
+    return entries;
+  }
+
+  /// Menyematkan atau melepas sematan kartu. Tidak mengubah waktu "diedit".
+  /// Mengembalikan status sematan yang baru.
+  bool togglePin(NoteEntry entry) {
+    if (entry.kind == NoteKind.note) {
+      final i = notes.indexWhere((n) => n.id == entry.id);
+      if (i == -1) return false;
+      final next = !notes[i].pinned;
+      updateNote(notes[i].copyWith(pinned: next));
+      return next;
+    }
+    final i = expenses.indexWhere((e) => e.id == entry.id);
+    if (i == -1) return false;
+    final next = !expenses[i].pinned;
+    updateExpense(expenses[i].copyWith(pinned: next));
+    return next;
+  }
+
+  void addNote(Note note) {
+    notes.insert(0, note);
+    _enqueueWrite(() => DatabaseHelper.instance.upsertNote(note.toMap()));
+    notifyListeners();
+  }
+
+  void updateNote(Note note) {
+    final index = notes.indexWhere((item) => item.id == note.id);
+    if (index != -1) notes[index] = note;
+    _enqueueWrite(() => DatabaseHelper.instance.upsertNote(note.toMap()));
+    notifyListeners();
+  }
+
+  void deleteNote(int id) {
+    notes.removeWhere((n) => n.id == id);
+    _enqueueWrite(() => DatabaseHelper.instance.deleteNote(id));
     notifyListeners();
   }
 
@@ -541,6 +874,22 @@ class AppState extends ChangeNotifier {
     _repaintApp();
   }
 
+  /// Memuat ulang seluruh state dari database lokal (dipakai setelah pemulihan backup).
+  Future<void> reloadFromDatabase() async {
+    await _writeQueue;
+    final db = DatabaseHelper.instance;
+    _nextTrxId = 1;
+    await _loadCategories(db);
+    await _loadProfile(db);
+    await _loadProducts(db);
+    await _loadExpenses(db);
+    await _loadNotes(db);
+    await _loadHeldOrders(db);
+    await _loadTransactions(db);
+    notifyListeners();
+    _repaintApp();
+  }
+
   Future<void> resetAllData() async {
     await _writeQueue;
     await DatabaseHelper.instance.clearAllData();
@@ -548,6 +897,11 @@ class AppState extends ChangeNotifier {
     products.clear();
     transactions.clear();
     expenses.clear();
+    notes.clear();
+    heldOrders.clear();
+    cartDraft.clear();
+    taxPercent = 11;
+    notesColumns = 2;
     categories.clear();
     categoryImages.clear();
     categoryDescriptions.clear();
@@ -562,6 +916,9 @@ class AppState extends ChangeNotifier {
     await prefs.setString('theme_mode', 'light');
     await prefs.remove('accent_id');
     await prefs.remove('accent_custom');
+    await prefs.remove('notes_columns');
+    await prefs.remove('cart_draft');
+    await prefs.remove('tax_percent');
     await SecurityState.instance.reset();
     await DatabaseHelper.instance.upsertProfile(profile.toMap());
     notifyListeners();
@@ -575,11 +932,12 @@ class AppState extends ChangeNotifier {
 
   bool _isToday(DateTime time) => _isSameDay(time, DateTime.now());
 
+  /// Transaksi hari ini yang tidak dibatalkan.
   List<Trx> get todayTrx =>
-      transactions.where((t) => _isToday(t.time)).toList();
+      transactions.where((t) => !t.voided && _isToday(t.time)).toList();
 
-  int get todayOmset => todayTrx.fold(0, (sum, t) => sum + t.total);
-  int get todayItems => todayTrx.fold(0, (sum, t) => sum + t.count);
+  int get todayOmset => todayTrx.fold(0, (sum, t) => sum + t.netTotal);
+  int get todayItems => todayTrx.fold(0, (sum, t) => sum + t.netCount);
   int get todayExpense => expenses
       .where((e) => _isToday(e.time))
       .fold(0, (sum, e) => sum + e.amount);
@@ -589,10 +947,12 @@ class AppState extends ChangeNotifier {
     final revenueMap = <int, int>{};
 
     for (final trx in transactions) {
+      if (trx.voided) continue;
       for (final item in trx.items) {
-        qtyMap[item.productId] = (qtyMap[item.productId] ?? 0) + item.qty;
+        if (item.netQty <= 0) continue;
+        qtyMap[item.productId] = (qtyMap[item.productId] ?? 0) + item.netQty;
         revenueMap[item.productId] =
-            (revenueMap[item.productId] ?? 0) + item.subtotal;
+            (revenueMap[item.productId] ?? 0) + item.netQty * item.price;
       }
     }
 
@@ -625,9 +985,10 @@ class AppState extends ChangeNotifier {
       case OmsetRange.hour:
         final values = List.filled(6, 0);
         for (final t in transactions) {
+          if (t.voided) continue;
           final minutesAgo = now.difference(t.time).inMinutes;
           if (minutesAgo < 0 || minutesAgo >= 60) continue;
-          values[5 - (minutesAgo ~/ 10)] += t.total;
+          values[5 - (minutesAgo ~/ 10)] += t.netTotal;
         }
         return ChartSeries(
           const ['-50m', '-40m', '-30m', '-20m', '-10m', 'Kini'],
@@ -638,7 +999,7 @@ class AppState extends ChangeNotifier {
         final values = List.filled(8, 0);
         for (final t in todayTrx) {
           final bucket = math.min(7, math.max(0, (t.time.hour - 6) ~/ 2));
-          values[bucket] += t.total;
+          values[bucket] += t.netTotal;
         }
         return ChartSeries(
           const ['06', '08', '10', '12', '14', '16', '18', '20'],
@@ -657,10 +1018,11 @@ class AppState extends ChangeNotifier {
         }
 
         for (final t in transactions) {
+          if (t.voided) continue;
           final trxDate = DateTime(t.time.year, t.time.month, t.time.day);
           final daysAgo = todayStart.difference(trxDate).inDays;
           if (daysAgo < 0 || daysAgo >= 7) continue;
-          values[6 - daysAgo] += t.total;
+          values[6 - daysAgo] += t.netTotal;
         }
         return ChartSeries(labels, values);
 
@@ -669,11 +1031,12 @@ class AppState extends ChangeNotifier {
         final values = List.filled(4, 0);
 
         for (final t in transactions) {
+          if (t.voided) continue;
           final trxDate = DateTime(t.time.year, t.time.month, t.time.day);
           final daysAgo = todayStart.difference(trxDate).inDays;
           if (daysAgo < 0 || daysAgo >= 28) continue;
           final weekIndex = 3 - (daysAgo ~/ 7);
-          values[weekIndex] += t.total;
+          values[weekIndex] += t.netTotal;
         }
         return ChartSeries(const ['Mg 1', 'Mg 2', 'Mg 3', 'Mg 4'], values);
 
@@ -692,10 +1055,11 @@ class AppState extends ChangeNotifier {
         }
 
         for (final t in transactions) {
+          if (t.voided) continue;
           final monthsDiff =
               (now.year - t.time.year) * 12 + (now.month - t.time.month);
           if (monthsDiff < 0 || monthsDiff >= 12) continue;
-          values[11 - monthsDiff] += t.total;
+          values[11 - monthsDiff] += t.netTotal;
         }
         return ChartSeries(labels, values);
     }

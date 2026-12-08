@@ -45,10 +45,16 @@ class AppSidebar extends StatelessWidget {
                     onTap: () => _run(() => tabIndex.value = 1),
                   ),
                   _Tile(
-                    icon: Icons.bar_chart_rounded,
-                    label: 'Laporan',
+                    icon: Icons.sticky_note_2_rounded,
+                    label: 'Catatan',
                     selected: currentTab == 2,
                     onTap: () => _run(() => tabIndex.value = 2),
+                  ),
+                  _Tile(
+                    icon: Icons.bar_chart_rounded,
+                    label: 'Laporan',
+                    selected: currentTab == 3,
+                    onTap: () => _run(() => tabIndex.value = 3),
                   ),
                   const _Section('Aksi Cepat'),
                   _Tile(

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/services/app_logger.dart';
+import '../../core/services/report_export_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/product.dart';
@@ -101,6 +103,48 @@ class _ReportScreenState extends State<ReportScreen> {
                       series: series,
                       range: _range,
                       onRange: (r) => setState(() => _range = r),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              try {
+                                await ReportExportService.instance.sharePdf();
+                              } catch (e, st) {
+                                await AppLogger.instance.logError(
+                                  'ReportExport.pdf',
+                                  e,
+                                  st,
+                                );
+                                showSnack('Gagal mengekspor PDF', error: true);
+                              }
+                            },
+                            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                            label: const Text('Ekspor PDF'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              try {
+                                await ReportExportService.instance.shareCsv();
+                              } catch (e, st) {
+                                await AppLogger.instance.logError(
+                                  'ReportExport.csv',
+                                  e,
+                                  st,
+                                );
+                                showSnack('Gagal mengekspor CSV', error: true);
+                              }
+                            },
+                            icon: const Icon(Icons.table_chart_outlined, size: 18),
+                            label: const Text('Ekspor CSV'),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 22),
                     // 2. Catatan pengeluaran (3 teratas)

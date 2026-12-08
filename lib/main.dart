@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import 'core/services/app_logger.dart';
+import 'core/services/backup_service.dart';
 import 'core/theme/app_theme.dart';
 import 'state/app_state.dart';
 import 'state/security_state.dart';
@@ -11,6 +14,18 @@ import 'ui/screens/lock_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    AppLogger.instance.logError(
+      'FlutterError',
+      details.exception,
+      details.stack,
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    AppLogger.instance.logError('PlatformDispatcher', error, stack);
+    return true;
+  };
   runApp(const MyApp());
 }
 
@@ -62,8 +77,11 @@ class _MyAppState extends State<MyApp> {
             _locked = SecurityState.instance.enabled; // Urutan: loading > sandi > utama
           });
           _holdThenEnter();
+          // Jalankan backup otomatis di latar belakang bila sudah jatuh tempo.
+          unawaited(BackupService.instance.runScheduledBackupIfDue());
         })
-        .catchError((Object _) {
+        .catchError((Object error, StackTrace stack) {
+          AppLogger.instance.logError('AppStartup', error, stack);
           if (!mounted) return;
           setState(() {
             _initError = 'Gagal memuat data lokal. Silakan coba lagi.';

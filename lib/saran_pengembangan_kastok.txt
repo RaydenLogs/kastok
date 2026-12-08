@@ -1,0 +1,557 @@
+=====================================================================
+ KASTOK - SARAN PENGEMBANGAN
+=====================================================================
+ Dokumen ini berisi:
+   A. Fitur wajib/sangat disarankan pada aplikasi kasir (POS) sejenis
+   B. Kelengkapan fitur Kastok yang sudah ada (terasa masih kurang)
+   C. Saran aturan penomoran versi
+   D. Rencana fitur dan kelengkapan per versi (roadmap)
+      - Fase 1: offline penuh (sampai 1.0.0)
+      - Fase 2: fitur online (setelah 1.0.0)
+
+ Kondisi saat ini : 0.5.0-alpha.1 (data aman lokal: backup/pulihkan ZIP + foto,
+                    backup otomatis berkala, ekspor laporan PDF/CSV,
+                    Pengaturan Toko, Integrasi Bluetooth 58 mm, Tentang &
+                    log error lokal)
+ Sifat aplikasi   : kasir offline, satu perangkat, data lokal (SQLite)
+ KEBIJAKAN        : FULL OFFLINE DULU. Semua fitur yang bisa berjalan
+                    lokal diselesaikan lebih dulu (sampai 1.0.0).
+                    Fitur yang butuh internet (login Google, cloud
+                    database, sinkronisasi, dsb.) dikerjakan PALING
+                    AKHIR, setelah 1.0.0 (lihat A6 dan bagian D).
+ Catatan          : saran ini bersifat usulan. Urutan prioritas dapat
+                    disesuaikan dengan hasil uji dan kebutuhan pengguna.
+
+ Skala ukuran pekerjaan yang dipakai:
+   [S] kecil (sekitar 1-2 hari)   [M] sedang (sekitar 3-7 hari)
+   [L] besar (lebih dari 1 minggu)
+ Prioritas: [WAJIB] [TINGGI] [SEDANG] [OPSIONAL]
+ Penanda  : [ONLINE] = butuh internet, ditunda ke Fase 2 (setelah 1.0.0)
+
+ Yang dianggap OFFLINE (boleh di Fase 1): kamera/barcode, printer
+ Bluetooth, penyimpanan dan berkas lokal, serta menu Bagikan bawaan
+ Android. Kastok sendiri tidak memerlukan koneksi internet untuk itu.
+
+
+=====================================================================
+ A. FITUR WAJIB / SANGAT DISARANKAN PADA APLIKASI KASIR SEJENIS
+=====================================================================
+ Fitur yang hampir selalu dicari pemilik usaha. Status mengacu pada
+ kondisi Kastok saat ini.
+
+ A1. Transaksi dan pembayaran
+ ---------------------------------------------------------------------
+ [WAJIB]  [M] Struk transaksi: tampil di layar, bagikan sebagai
+          gambar/PDF (WhatsApp), dan cetak ke printer thermal
+          Bluetooth 58 mm. (Status: belum ada)
+ [WAJIB]  [M] Metode pembayaran: tunai, transfer, QRIS, e-wallet.
+          Cukup dicatat jenisnya dulu; tidak harus terhubung ke
+          payment gateway. (Status: hanya tunai)
+ [WAJIB]  [M] Pembatalan (void) dan retur transaksi, dengan stok
+          dikembalikan dan catatan alasan. (Status: belum ada)
+ [TINGGI] [M] Diskon per item dan per transaksi (nominal atau persen).
+ [TINGGI] [S] Pajak/PPN dan biaya layanan yang bisa diaktifkan.
+ [TINGGI] [M] Tahan transaksi (hold order): simpan keranjang sementara
+          untuk melayani pelanggan lain, lalu lanjutkan.
+ [SEDANG] [M] Pembayaran campuran (sebagian tunai, sebagian transfer).
+ [SEDANG] [L] Utang/kasbon pelanggan dan pelunasannya.
+
+ A2. Produk dan stok
+ ---------------------------------------------------------------------
+ [WAJIB]  [M] Harga modal (HPP) per produk agar laba bisa dihitung.
+ [WAJIB]  [M] Pindai barcode/QR dengan kamera untuk mencari produk dan
+          mengisi form. (Status: belum ada)
+ [TINGGI] [M] Riwayat pergerakan stok (masuk, keluar, terjual, koreksi)
+          lengkap dengan waktu dan alasan.
+ [TINGGI] [M] Stok opname: hitung fisik, bandingkan dengan sistem,
+          catat selisih.
+ [TINGGI] [S] Satuan produk (pcs, kg, liter, dus) dan harga per satuan.
+ [SEDANG] [M] Varian produk (ukuran, rasa) dan paket/bundel.
+ [SEDANG] [S] Tanggal kadaluarsa dan peringatan mendekati kadaluarsa.
+ [SEDANG] [M] Impor produk dari CSV/Excel untuk toko dengan banyak
+          barang.
+ [OPSIONAL] [L] Pembelian dari pemasok (supplier) dan daftar pemasok.
+
+ A3. Laporan
+ ---------------------------------------------------------------------
+ [WAJIB]  [M] Laporan laba (omset - HPP - pengeluaran), bukan hanya
+          omset - pengeluaran.
+ [WAJIB]  [M] Pilih rentang tanggal bebas (dari - sampai), bukan hanya
+          1 Jam / 1 Hari / 1 Minggu / 1 Bulan / 1 Tahun.
+ [WAJIB]  [M] Ekspor laporan ke PDF/Excel/CSV dan bagikan.
+ [TINGGI] [S] Rekap per kategori dan per metode pembayaran.
+ [TINGGI] [M] Jam ramai, hari ramai, perbandingan dengan periode lalu.
+ [SEDANG] [M] Laporan stok (nilai persediaan, barang tidak laku).
+
+ A4. Data dan keamanan
+ ---------------------------------------------------------------------
+ [WAJIB]  [M] Backup dan pulihkan data ke BERKAS LOKAL (penyimpanan
+          ponsel/kartu memori, bisa dibagikan lewat menu Bagikan).
+          Saat ini data hilang jika aplikasi dihapus atau ponsel
+          rusak - ini risiko terbesar bagi pengguna. Backup ke
+          cloud ([ONLINE]) ditunda, lihat A6.
+ [WAJIB]  [S] Kunci otomatis setelah aplikasi lama di latar belakang
+          (auto-lock) - sandi saat ini hanya diminta saat aplikasi
+          dibuka dari awal.
+ [TINGGI] [M] Penyimpanan sandi di secure storage perangkat
+          (flutter_secure_storage), bukan shared_preferences.
+ [TINGGI] [S] Pembatasan percobaan sandi yang bertahan walau aplikasi
+          ditutup.
+ [SEDANG] [M] Buka kunci dengan sidik jari/wajah (biometrik).
+ [SEDANG] [L] Beberapa pengguna dengan hak akses (pemilik vs kasir):
+          kasir tidak bisa menghapus data atau melihat laba.
+
+ A5. Operasional toko
+ ---------------------------------------------------------------------
+ [TINGGI] [M] Buka/tutup kasir (shift): kas awal, kas akhir, selisih.
+ [TINGGI] [S] Halaman Pengaturan Toko: nama dan logo di struk, alamat,
+          catatan kaki struk, format mata uang.
+ [SEDANG] [M] Data pelanggan dan riwayat belanja.
+ [SEDANG] [L] Akun pengguna LOKAL (di perangkat, tanpa internet) untuk
+          pemilik dan kasir; lihat 0.8.0.
+
+ A6. Fitur yang membutuhkan internet [ONLINE] - dikerjakan paling akhir
+ ---------------------------------------------------------------------
+ Semua bagian ini baru dimulai setelah seluruh fitur offline selesai
+ dan rilis stabil 1.0.0 terbit. Aplikasi harus tetap berfungsi penuh
+ tanpa akun dan tanpa internet.
+ [ONLINE] [M] Akun dan login dengan Google (opsional).
+ [ONLINE] [M] Backup dan pulihkan ke cloud (mis. Google Drive).
+ [ONLINE] [L] Cloud database dan sinkronisasi data antar perangkat.
+ [ONLINE] [L] Banyak cabang dan dasbor web untuk pemilik.
+ [ONLINE] [L] Pembayaran online (QRIS dinamis/payment gateway) dan
+          integrasi marketplace.
+ [ONLINE] [S] Cek pembaruan aplikasi otomatis (GitHub Releases).
+ [ONLINE] [S] Pelaporan error otomatis (crash report) dan notifikasi.
+
+
+=====================================================================
+ B. KELENGKAPAN FITUR YANG SUDAH ADA (TERASA MASIH KURANG)
+=====================================================================
+
+ B1. Kasir
+ ---------------------------------------------------------------------
+ - Tombol uang cepat (Uang pas, Rp50.000, Rp100.000) sebaiknya dinamis:
+   menyarankan pecahan terdekat di atas total (mis. total Rp37.000 ->
+   Rp40.000, Rp50.000).
+ - Belum ada catatan pada transaksi (mis. nama pembeli, meja).
+ - Belum bisa membatalkan transaksi yang sudah dibayar.
+ - Belum ada produk favorit/terlaris di bagian atas untuk akses cepat.
+ - Belum ada pencarian lewat barcode.
+ - Keranjang hilang jika aplikasi tertutup; simpan otomatis keranjang
+   yang belum dibayar.
+
+ B2. Stok dan produk
+ ---------------------------------------------------------------------
+ - Tidak ada harga modal, satuan, atau barcode pada form produk.
+ - Tidak ada riwayat perubahan stok; sulit melacak siapa/kapan stok
+   berubah.
+ - Hapus produk satu per satu; tambahkan pilih banyak (multi-select)
+   untuk hapus/ubah kategori massal.
+ - Foto produk berupa path file; jika berkas dipindah, foto hilang.
+   Salin foto ke folder internal aplikasi saat dipilih.
+
+ B3. Kategori
+ ---------------------------------------------------------------------
+ - Urutan kategori tidak bisa diatur (selalu alfabet).
+ - Belum bisa memindahkan produk antar kategori secara massal; hapus
+   kategori mengharuskan memindahkan produk satu per satu dulu.
+ - Pertimbangkan opsi "pindahkan produk ke kategori lain" saat hapus.
+
+ B4. Laporan
+ ---------------------------------------------------------------------
+ - Rentang waktu terbatas pada pilihan tetap.
+ - Belum ada ekspor/bagikan laporan.
+ - Belum ada hapus/edit transaksi dari riwayat (untuk koreksi salah
+   input).
+ - Grafik hanya omset; tambahkan grafik pengeluaran dan laba.
+ - Daftar lengkap transaksi/pengeluaran belum punya pencarian atau
+   filter tanggal.
+
+ B5. Catatan (fitur baru)
+ ---------------------------------------------------------------------
+ - Belum ada pencarian catatan.
+ - Belum ada sematkan (pin) catatan penting di bagian atas.
+ - Belum ada warna kartu, label/tag, atau daftar centang (checklist).
+ - Belum ada lampiran foto dan pengingat.
+ - Belum ada sampah/arsip: menghapus bersifat permanen.
+ - Filter jenis (semua / catatan biasa / pengeluaran) akan membantu
+   karena kedua jenis kartu tercampur dalam satu grid.
+
+ B6. Pengeluaran
+ ---------------------------------------------------------------------
+ - Kategori pengeluaran tetap (Bahan, Operasional, Gaji, Lainnya);
+   izinkan kategori buatan sendiri.
+ - Belum ada lampiran foto struk/nota.
+ - Belum ada pengeluaran berulang (sewa, listrik bulanan).
+ - Belum ada filter periode atau total per kategori.
+
+ B7. Keamanan
+ ---------------------------------------------------------------------
+ - Kunci hanya saat aplikasi dibuka dari awal (lihat A4).
+ - Hash sandi tersimpan di shared_preferences (lihat A4).
+ - Hitungan percobaan salah hilang saat aplikasi ditutup.
+ - Jawaban pertanyaan keamanan bisa ditebak (pertanyaan pribadi umum).
+   Pertimbangkan kode pemulihan acak yang ditampilkan sekali saat
+   sandi dibuat, sebagai pelengkap pertanyaan.
+ - Belum ada tampilan "sandi terakhir diubah" atau log akses.
+
+ B8. Tema dan tampilan
+ ---------------------------------------------------------------------
+ - Opsi "ikuti pengaturan sistem" untuk tema terang/gelap.
+ - Pengaturan ukuran huruf untuk pengguna yang kesulitan membaca.
+ - Dukungan layar lebar/tablet dan mode lanskap.
+ - Layar loading tetap oranye; pertimbangkan mengikuti warna aksen.
+ - Warna aksen kustom ekstrem bisa kurang kontras; beri peringatan
+   atau batasi rentang kecerahan.
+
+ B9. Bantuan dan awal pemakaian
+ ---------------------------------------------------------------------
+ - Belum ada panduan awal (onboarding) saat pertama dibuka.
+ - Bantuan belum bisa dicari.
+ - Belum ada halaman "Tentang" (versi, lisensi, kontak/dukungan,
+   tautan laporan masalah).
+ - Menu Pengaturan Toko dan Integrasi masih "Segera hadir".
+
+ B10. Kualitas teknis
+ ---------------------------------------------------------------------
+ - Belum ada unit test dan widget test (prioritas: perhitungan
+   total/kembalian, hash sandi, migrasi database).
+ - Belum ada CI (GitHub Actions) untuk analyze, test, dan build APK
+   otomatis tiap tag rilis. (CI hanya dipakai developer; tidak
+   membuat aplikasi membutuhkan internet.)
+ - Belum ada log error LOKAL untuk tester (berkas di perangkat yang
+   bisa dibagikan ke developer). Crash report otomatis [ONLINE]
+   ditunda ke Fase 2.
+ - Daftar transaksi dimuat seluruhnya; gunakan pagination bila data
+   ribuan.
+ - README, Bantuan, dan kAppVersion harus selalu diperbarui bersama
+   (pertimbangkan satu sumber versi).
+
+
+=====================================================================
+ C. SARAN PENOMORAN VERSI
+=====================================================================
+ Format: MAJOR.MINOR.PATCH-TAHAP.N+BUILD   contoh: 0.3.0-alpha.1+7
+
+ Arti tiap bagian
+ ---------------------------------------------------------------------
+ MAJOR   Tetap 0 selama belum siap dipakai toko nyata. Jadi 1 saat
+         rilis stabil pertama.
+ MINOR   Naik setiap ada PAKET FITUR baru yang bermakna
+         (mis. 0.2 -> 0.3 untuk fitur Catatan).
+ PATCH   Naik untuk perbaikan bug dan penyempurnaan kecil tanpa fitur
+         baru (mis. 0.3.0 -> 0.3.1).
+ TAHAP   alpha -> beta -> rc (release candidate), lalu tanpa akhiran.
+   alpha : fitur masih berubah, banyak bug diperkirakan, penguji
+           terbatas.
+   beta  : fitur utama lengkap, fokus perbaikan bug dan penyempurnaan.
+   rc    : kandidat rilis; hanya perbaikan bug kritis.
+ N       Urutan rilis dalam tahap yang sama (alpha.1, alpha.2, ...).
+         Reset ke 1 saat MINOR atau TAHAP berganti.
+ BUILD   Angka setelah "+" di pubspec.yaml (versionCode Android).
+         Naik 1 untuk SETIAP build yang dibagikan, tidak boleh turun.
+
+ Kapan menaikkan apa
+ ---------------------------------------------------------------------
+ | Perubahan                                  | Contoh perubahan versi |
+ |--------------------------------------------|------------------------|
+ | Perbaikan bug / teks / tampilan kecil      | 0.3.0-alpha.1 ->       |
+ | pada tahap yang sama                       |   0.3.0-alpha.2        |
+ | Paket fitur baru                           | 0.3.0-alpha.2 ->       |
+ |                                            |   0.4.0-alpha.1        |
+ | Fitur utama sudah lengkap, masuk uji luas  | 0.6.0-alpha.2 ->       |
+ |                                            |   0.6.0-beta.1         |
+ | Siap rilis, hanya bug kritis               | 0.9.0-beta.3 ->        |
+ |                                            |   0.9.0-rc.1           |
+ | Stabil dan teruji di toko nyata            | 0.9.0-rc.2 -> 1.0.0    |
+ | Perbaikan bug pada rilis stabil            | 1.0.0 -> 1.0.1         |
+ | Fitur baru setelah stabil                  | 1.0.1 -> 1.1.0         |
+ | Perubahan yang merusak kompatibilitas data | 1.x.x -> 2.0.0         |
+
+ Saran untuk posisi sekarang
+ ---------------------------------------------------------------------
+ Versi terpasang : 0.5.0-alpha.1+6
+ Riwayat versi   :
+   - 0.2.0-alpha.2+2 : Dasar kasir, stok, kategori, tema, keamanan awal
+   - 0.3.0-alpha.1+3 : Tab Catatan + sinkron pengeluaran + DB v5
+   - 0.3.0-alpha.2+4 : Pencarian/filter catatan, pin, DB v6
+   - 0.4.0-alpha.1+5 : Transaksi lengkap (diskon, PPN, hold, retur/void, DB v7)
+   - 0.5.0-alpha.1+6 : Backup/pulihkan lokal, ekspor PDF/CSV, Pengaturan Toko,
+                       Integrasi Bluetooth 58 mm, Tentang & log error (DB v8)
+ Fitur baru      : Backup & pulihkan ZIP lokal (termasuk foto), jadwal backup
+                   otomatis, ekspor laporan PDF/CSV, halaman Pengaturan Toko,
+                   halaman Integrasi Lokal + cetak struk thermal 58 mm, serta
+                   halaman Tentang & log error lokal.
+ Karena ini PAKET FITUR baru, MINOR naik ke 0.5 (sudah diterapkan).
+ Rilis perbaikan pada paket yang sama memakai 0.5.0-alpha.2, alpha.3, dst.
+ sampai fitur 0.6.0-beta.1 dimulai.
+
+ Praktik pendukung
+ ---------------------------------------------------------------------
+ 1. Samakan angka di tiga tempat: pubspec.yaml (version:),
+    lib/core/app_info.dart (kAppVersion), dan README (badge + tabel).
+ 2. Beri tag Git sama dengan versi: v0.3.0-alpha.1.
+ 3. Di GitHub Releases, centang "pre-release" untuk alpha/beta/rc agar
+    tidak dianggap rilis stabil. Isi catatan rilis: fitur baru,
+    perbaikan, dan perubahan yang perlu diketahui (mis. migrasi data).
+ 4. Pertahankan keystore penanda tangan yang sama untuk semua rilis
+    agar pengguna bisa memperbarui tanpa menghapus aplikasi.
+ 5. Akhiran -alpha/-beta hanya cocok untuk Android. iOS hanya menerima
+    angka murni x.y.z (jika kelak mendukung iOS).
+ 6. Naikkan nomor BUILD (+N) di setiap APK yang dibagikan, termasuk
+    perbaikan kecil.
+
+
+=====================================================================
+ D. RENCANA FITUR DAN KELENGKAPAN PER VERSI (ROADMAP)
+=====================================================================
+ PRINSIP
+ ---------------------------------------------------------------------
+ 1. FULL OFFLINE DULU. Seluruh versi sampai 1.0.0 berjalan tanpa
+    internet. Tidak ada login, akun cloud, ataupun sinkronisasi.
+ 2. Fitur [ONLINE] dikerjakan paling akhir dalam Fase 2 (setelah
+    1.0.0), satu per satu, dan selalu opsional.
+ 3. Persiapan teknis untuk online (struktur data siap sinkron) boleh
+    dan sebaiknya dikerjakan lebih awal, tetapi tetap lokal
+    (lihat 0.9.0-beta.1).
+ 4. Bukti "offline murni": APK rilis Fase 1 tidak mencantumkan izin
+    INTERNET di AndroidManifest. Izin itu baru ditambahkan di 1.1.0.
+ Nomor versi hanyalah usulan; ukuran pekerjaan memakai skala A.
+
+ #####################################################################
+ FASE 1 - OFFLINE PENUH (sampai 1.0.0)
+ #####################################################################
+
+ ---------------------------------------------------------------------
+ 0.3.0-alpha.1   "Catatan"                                  [SELESAI]
+ ---------------------------------------------------------------------
+ Isi:
+   - Tab Catatan: catatan biasa + catatan pengeluaran, grid 2/3/4
+     kolom, halaman detail, tanggal dibuat/diedit.
+   - Sinkron pengeluaran dengan Laporan (data yang sama, lokal).
+   - Kartu riwayat transaksi: total, bayar, kembalian.
+   - Topik Bantuan untuk Catatan.
+ Status: sudah dikerjakan; menunggu hasil uji tester.
+
+ ---------------------------------------------------------------------
+ 0.3.0-alpha.2   "Perapian Catatan dan perbaikan uji"      [SELESAI]
+ ---------------------------------------------------------------------
+ Dikerjakan: pencarian + filter jenis (catatan/pengeluaran), sematan
+ (database v6, tidak mengubah waktu diedit), pencarian + filter
+ tanggal pada daftar lengkap pengeluaran dan transaksi, konfirmasi
+ buang perubahan pada formulir catatan, perbaikan layar berkedip
+ saat menghapus dari halaman detail, dan pembatasan skala huruf pada
+ kartu catatan agar tidak overflow.
+ Kriteria selesai: tidak ada bug kritis terbuka dari alpha.1 dan
+ skenario uji T-83 sampai T-99 lulus.
+ Catatan: laporan bug nyata dari tester belum tersedia saat versi ini
+ dibuat; perbaikan bug di atas berasal dari tinjauan kode. Jika ada
+ temuan tester, tambahkan pada 0.3.0-alpha.3 (opsional, S).
+
+ ---------------------------------------------------------------------
+ 0.4.0-alpha.1   "Transaksi lengkap"                        [SELESAI]
+ ---------------------------------------------------------------------
+   - Metode pembayaran (tunai, transfer, QRIS, e-wallet) sebagai
+     PENCATATAN jenis bayar saja. Tidak ada koneksi ke penyedia
+     pembayaran; itu urusan Fase 2.
+   - Diskon dan pajak/PPN opsional.
+   - Catatan pada transaksi.
+   - Tahan transaksi (hold order) dan simpan otomatis keranjang.
+   - Batalkan (void) dan retur transaksi dengan pengembalian stok.
+   - Uang cepat dinamis.
+   - Struk digital: tampil di layar, bagikan sebagai PDF/gambar lewat
+     menu Bagikan bawaan Android.
+ Kriteria selesai: total, diskon, pajak, dan kembalian akurat di
+ semua kombinasi; stok konsisten setelah void/retur; unit test
+ perhitungan lulus.
+ Dikerjakan: metode pembayaran (dicatat), diskon per transaksi (Rp/%),
+ PPN opsional, catatan transaksi, tahan pesanan, simpan otomatis
+ keranjang, void dan retur sebagian dengan pengembalian stok, uang
+ cepat dinamis, struk digital (layar + bagikan PNG), serta daftar
+ transaksi dengan penanda Dibatalkan/Retur. Database v7.
+ Belum termasuk (usulan 0.4.0-alpha.2): diskon per item, struk PDF,
+ pembayaran campuran, dan unit test perhitungan (total/diskon/PPN/
+ retur proporsional) yang menjadi syarat kriteria selesai di atas.
+
+ ---------------------------------------------------------------------
+ 0.5.0-alpha.1   "Data aman lokal dan Pengaturan Toko"      [SELESAI]
+ ---------------------------------------------------------------------
+   - Backup dan pulihkan data ke BERKAS LOKAL (termasuk foto),
+     bisa dibagikan/dipindah manual ke ponsel lain. Format berkas
+     memuat nomor versi agar aman dibuka di versi aplikasi berbeda.
+   - Pengingat dan backup otomatis berkala ke folder perangkat
+     (opsional).
+   - Ekspor laporan ke PDF dan CSV.
+   - Halaman Pengaturan Toko: nama/logo struk, alamat, telepon,
+     catatan kaki, simbol mata uang.
+   - Halaman Integrasi LOKAL: printer Bluetooth thermal 58 mm dan
+     folder backup. (Integrasi online ditunda ke Fase 2.)
+   - Cetak struk ke printer Bluetooth.
+   - Halaman Tentang (versi, lisensi, dukungan) dan log error lokal.
+   - Database v8 + unit test backup, ekspor CSV/PDF, dan ESC/POS.
+ Kriteria selesai: pulihkan backup di perangkat baru menghasilkan
+ data identik; cetak struk tes berhasil di minimal 2 merek printer.
+
+ ---------------------------------------------------------------------
+ 0.6.0-beta.1   "Laba dan laporan lanjutan"                 [L]
+ ---------------------------------------------------------------------
+   - Harga modal (HPP) pada produk dan laporan laba.
+   - Rentang tanggal bebas di Laporan; rekap per kategori dan metode
+     pembayaran; jam ramai; perbandingan periode.
+   - Edit/hapus transaksi untuk koreksi (dengan log).
+   - Riwayat pergerakan stok dan stok opname.
+   - Kategori pengeluaran kustom dan lampiran foto nota.
+ Tahap berpindah ke BETA: fitur inti kasir-stok-laporan lengkap.
+ Kriteria selesai: laba cocok dengan hitungan manual pada data uji.
+
+ ---------------------------------------------------------------------
+ 0.7.0-beta.1   "Produk lanjutan dan pelanggan"             [L]
+ ---------------------------------------------------------------------
+   - Pindai barcode/QR dengan kamera (berjalan lokal di perangkat).
+   - Satuan, varian, tanggal kadaluarsa, impor produk dari CSV
+     (berkas lokal).
+   - Pilih banyak produk (hapus/ubah kategori massal).
+   - Data pelanggan, riwayat belanja, dan kasbon (utang/piutang).
+   - Opsi "pindahkan produk" saat menghapus kategori.
+ Kriteria selesai: impor 1.000 produk tanpa lag; barcode terbaca
+ pada pencahayaan wajar.
+
+ ---------------------------------------------------------------------
+ 0.8.0-beta.1   "Keamanan dan pengguna lokal"               [L]
+ ---------------------------------------------------------------------
+   - Auto-lock saat aplikasi di latar belakang (durasi dapat diatur).
+   - Secure storage untuk sandi; lockout percobaan yang menetap.
+   - Biometrik (sidik jari/wajah) opsional.
+   - Beberapa pengguna LOKAL di satu perangkat: pemilik dan kasir
+     dengan hak akses berbeda (bukan login online).
+   - Buka/tutup kasir (shift): kas awal, kas akhir, selisih.
+   - Kode pemulihan acak sebagai pelengkap pertanyaan keamanan.
+ Kriteria selesai: kasir tidak dapat mengakses laba, hapus data, atau
+ pengaturan sensitif; uji penetrasi sederhana pada layar sandi lulus.
+
+ ---------------------------------------------------------------------
+ 0.9.0-beta.1   "Data siap sinkron (tetap lokal)"           [M]
+ ---------------------------------------------------------------------
+ Persiapan agar Fase 2 tidak memerlukan perombakan besar, tanpa
+ menambah fitur online sedikit pun.
+   - ID unik global (UUID) untuk produk, transaksi, pengeluaran,
+     catatan, dan kategori, di samping ID angka yang ada.
+   - Kolom updated_at pada semua tabel dan penanda hapus (deleted_at)
+     sebagai ganti penghapusan permanen, ditambah device_id.
+   - Format ekspor/impor yang berversi dan stabil.
+   - Migrasi database diuji dari semua versi sebelumnya.
+ Kriteria selesai: data lama dari setiap versi sebelumnya berhasil
+ dimigrasi tanpa kehilangan data; unit test migrasi lulus.
+
+ ---------------------------------------------------------------------
+ 0.9.0-rc.1   "Stabilisasi offline"                         [M-L]
+ ---------------------------------------------------------------------
+   - Tidak ada fitur baru; hanya perbaikan bug kritis.
+   - Cakupan test: perhitungan, migrasi, keamanan; widget test untuk
+     alur Kasir dan Stok.
+   - CI otomatis untuk developer: analyze + test + build APK saat tag
+     dibuat.
+   - Performa: pagination transaksi, uji dengan 10.000 transaksi.
+   - Aksesibilitas (ukuran huruf, kontras), layar lebar/tablet,
+     onboarding awal.
+   - Verifikasi APK rilis: tidak memakai izin INTERNET.
+ Kriteria selesai: minimal 2 minggu pemakaian di toko nyata tanpa
+ bug kritis; tidak ada kehilangan data.
+
+ ---------------------------------------------------------------------
+ 1.0.0   "Rilis stabil - offline penuh"
+ ---------------------------------------------------------------------
+   - Semua fitur yang bisa berjalan lokal sudah selesai dan stabil.
+   - Dokumentasi lengkap (README, panduan pengguna, kebijakan data).
+   - Distribusi: GitHub Releases dan (opsional) Google Play.
+     Catatan: akun pengembang Play berbayar sekali dan akun pribadi
+     baru wajib menjalankan closed test dengan minimal 12 penguji
+     selama 14 hari; periksa ketentuan terbaru sebelum mendaftar.
+     Periksa pula aturan verifikasi developer Google untuk aplikasi
+     di luar Play Store (berlaku di Indonesia).
+   - Rencana dukungan: perbaikan bug 1.0.x.
+
+ #####################################################################
+ FASE 2 - FITUR ONLINE (HANYA SETELAH 1.0.0)
+ #####################################################################
+ Semua fitur di fase ini opsional bagi pengguna. Aplikasi tetap
+ berjalan penuh tanpa akun dan tanpa internet. Karena bersifat
+ penambahan yang kompatibel dengan data lokal, nomor versi cukup naik
+ di jalur 1.x (2.0.0 hanya jika ada perubahan yang merusak
+ kompatibilitas data).
+ Sebelum memulai: tentukan penyedia layanan (mis. Firebase/Supabase),
+ periksa biaya dan batas gratisnya pada saat itu, siapkan kebijakan
+ privasi, dan rancang aturan keamanan data di server.
+
+ ---------------------------------------------------------------------
+ 1.1.0-alpha.1   "Akun dan login Google"                    [ONLINE][M]
+ ---------------------------------------------------------------------
+   - Tambahkan izin INTERNET (pertama kalinya).
+   - Login dengan Google (opsional) dan profil akun.
+   - Hubungkan data lokal ke akun tanpa menghapus data yang ada.
+   - Halaman kebijakan privasi dan hapus akun.
+ Kriteria selesai: aplikasi tetap bisa dipakai penuh tanpa login;
+ keluar dari akun tidak menghapus data lokal.
+
+ ---------------------------------------------------------------------
+ 1.2.0-alpha.1   "Backup cloud"                             [ONLINE][M]
+ ---------------------------------------------------------------------
+   - Backup dan pulihkan manual ke cloud (mis. Google Drive).
+   - Backup otomatis berkala saat ada koneksi.
+   - Enkripsi berkas backup sebelum diunggah.
+ Kriteria selesai: pulihkan dari cloud di perangkat baru menghasilkan
+ data identik dengan backup lokal 0.5.0.
+
+ ---------------------------------------------------------------------
+ 1.3.0-alpha.1   "Cloud database dan sinkronisasi"          [ONLINE][L]
+ ---------------------------------------------------------------------
+   - Sinkronisasi dua arah memakai UUID/updated_at/deleted_at dari
+     0.9.0.
+   - Antrean offline: tetap bisa bertransaksi tanpa internet, lalu
+     sinkron otomatis saat tersambung.
+   - Penyelesaian konflik data dan indikator status sinkron.
+   - Beberapa perangkat untuk satu toko.
+ Kriteria selesai: dua perangkat yang sempat offline menghasilkan
+ data yang sama setelah tersambung; tidak ada transaksi ganda.
+
+ ---------------------------------------------------------------------
+ 1.4.0-alpha.1   "Banyak cabang dan dasbor web"             [ONLINE][L]
+ ---------------------------------------------------------------------
+   - Beberapa cabang dengan laporan gabungan.
+   - Dasbor web untuk pemilik (laporan, stok, catatan).
+   - Hak akses pemilik/kasir yang terhubung ke akun.
+
+ ---------------------------------------------------------------------
+ 1.5.0-alpha.1   "Pembayaran online"                        [ONLINE][L]
+ ---------------------------------------------------------------------
+   - QRIS dinamis/payment gateway dengan konfirmasi pembayaran.
+   - Integrasi marketplace dan pesanan online (jika dibutuhkan).
+
+ ---------------------------------------------------------------------
+ 1.6.0-alpha.1   "Pembaruan dan dukungan online"            [ONLINE][S-M]
+ ---------------------------------------------------------------------
+   - Cek pembaruan aplikasi otomatis (GitHub Releases) dan pengingat.
+   - Pelaporan error otomatis (crash report) dan notifikasi.
+   - Dukungan iOS (perhatikan format versi angka murni x.y.z).
+
+
+=====================================================================
+ RINGKASAN PRIORITAS (jika waktu terbatas)
+=====================================================================
+ Lima hal yang paling mengurangi risiko dan paling dibutuhkan:
+   1. Backup dan pulihkan data ke berkas lokal    (0.5.0)
+   2. Metode pembayaran + diskon + void/retur      (0.4.0)
+   3. Struk digital dan cetak thermal              (0.4.0 / 0.5.0)
+   4. Harga modal dan laporan laba                 (0.6.0)
+   5. Auto-lock dan secure storage                 (0.8.0, bisa
+      dimajukan ke 0.5.0 karena relatif kecil)
+
+ Fitur [ONLINE] (login Google, cloud database, sinkronisasi,
+ pembayaran online, dll.) sengaja tidak masuk daftar di atas dan
+ dikerjakan paling akhir setelah 1.0.0 (Fase 2).
+
+ Pengujian: setiap versi sebaiknya menambah skenario uji ke README
+ (bagian "Skenario uji utama") agar tester punya daftar yang
+ konsisten dan bisa diulang.
+=====================================================================
